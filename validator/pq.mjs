@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {submitOnce} from "./submit.mjs";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { Connection, PublicKey, Keypair, SystemProgram, Transaction, TransactionInstruction,
@@ -54,7 +55,11 @@ let cache=Keypair.generate(), payer=relay.publicKey;
 if(disaster){
   assert.equal(payer.toBase58(),"J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
   original=relay;
-  standby=Keypair.generate();
+  const path=process.env.QDAY_DEVNET_STANDBY;
+  assert.ok(path,"Provide a separate, empty devnet standby keypair outside the repository");
+  standby=Keypair.fromSecretKey(Uint8Array.from(JSON.parse((await import("node:fs")).readFileSync(path,"utf8"))));
+  assert.ok(!standby.publicKey.equals(payer));
+  assert.equal(await rpc.getBalance(standby.publicKey,"finalized"),0,"Standby must be an empty dedicated fixture");
   console.log("standby",standby.publicKey.toBase58(),await sendAndConfirmTransaction(rpc,
     new Transaction().add(SystemProgram.transfer({fromPubkey:payer,toPubkey:standby.publicKey,lamports:90000000})),[relay],{commitment:"confirmed"}));
 }
@@ -71,28 +76,27 @@ async function alternatePayout(tx,signers){
   assert.equal((original??relay).publicKey.toBase58(),"J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
   if(disaster) assert.ok(relay===standby && payer.equals(standby.publicKey));
   assert.ok(signers[0]===relay && signers[1]===next && !wallet);
-  const backup=new Connection("https://solana-devnet.gateway.tatum.io","confirmed");
-  assert.equal(await backup.getGenesisHash(),"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
-  const latest=await backup.getLatestBlockhash();
-  tx.recentBlockhash=latest.blockhash;
-  tx.feePayer=payer;
-  tx.sign(...signers);
-  const raw=tx.serialize();
-  const sig=await backup.sendRawTransaction(raw,{preflightCommitment:"confirmed",maxRetries:2});
-  console.log("secondary submitted",sig);
+  const backup=new Connection("https://solana-devnet.api.onfinality.io/public",{
+    commitment:"confirmed",disableRetryOnRateLimit:true,
+    fetch:async(url,options)=>{
+      await wait(1500);
+      return fetch(url,{...options,signal:AbortSignal.timeout(10000)});
+    }
+  });
+  const signature=await submitOnce({rpc,backup,tx,signers,payer});
   for(let attempt=0;attempt<30;attempt++){
     await wait(1500);
-    const [status]=(await backup.getSignatureStatuses([sig])).value;
+    const [status]=(await rpc.getSignatureStatuses([signature])).value;
     if(!status) continue;
     assert.equal(status.err,null);
     if(status.confirmationStatus!=="finalized") continue;
-    const confirmed=await rpc.getTransaction(sig,{commitment:"finalized",maxSupportedTransactionVersion:0});
+    const confirmed=await rpc.getTransaction(signature,{commitment:"finalized",maxSupportedTransactionVersion:0});
     if(!confirmed) continue;
     assert.equal(confirmed.meta.err,null);
     assert.equal(confirmed.slot,status.slot);
     assert.deepEqual(Buffer.from(confirmed.transaction.message.serialize()),tx.serializeMessage());
     console.log("primary reconciled",confirmed.slot);
-    return sig;
+    return signature;
   }
   throw Error("Unresolved payout. Check finalized status before any new action.");
 }

@@ -16,12 +16,18 @@ const stats={requested:0,served:0,dropped:0,cycles:0,failed:0,switches:0};
 let last=Date.now(),maxGap=0,previous=-1;
 const blocked=[0,0,0];
 async function request(i,method,params=[]){
+  // Leave headroom for the genesis read under Tatum's anonymous 5/min quota.
+  if(i===1 && method==="getAccountInfo") blocked[i]=Date.now()+17000;
   calls[i]++;
   const res=await fetch(endpoints[i],{method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(4500)});
   const hint=res.headers.get("x-continent")||res.headers.get("x-rpc-node");
   if(hint) headers[i]=hint;
-  if(res.status===429) blocked[i]=Date.now()+1000*Math.max(60,Number(res.headers.get("retry-after"))||0);
+  if(res.status===429){
+    const retry=res.headers.get("retry-after");
+    blocked[i]=Math.max(Date.now()+60000,Date.parse(retry)||0,
+      Date.now()+1000*(Number(retry)||0));
+  }
   if(!res.ok) throw Error("HTTP "+res.status);
   const body=await res.json();
   if(body.error) throw Error("RPC "+body.error.code);

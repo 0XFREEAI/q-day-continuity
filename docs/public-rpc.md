@@ -25,6 +25,15 @@ and a 6.791-second maximum gap. The first remote run failed its delivery
 target because arrivals continued during the final sleep. The monitor now
 stops arrivals and explicitly drains that last batch.
 
+Under concurrent recovery traffic, a second five-minute run encountered
+three actual 429 responses. It dropped 575 of 13840 local demands and
+exceeded the 20-second maximum gap target at 23.564 seconds. The first
+two endpoints were cooling down together. The monitor now permits the
+third provider from the start and spaces Tatum reads by at least 17 seconds.
+The 92-second `--overlap` regression locally withheld both routes together
+for 50 seconds. All 4225 demands completed with a 6.357-second maximum
+gap, two switches and no pending requests.
+
 ## Regional continuity
 
 The primary observed slot 536342027 through an OnFinality endpoint
@@ -58,10 +67,29 @@ node validator/verify-vault.mjs 2W3Lm55ZsopoKAKMn6VH7LnrPf2idwWx2LtF1nfCzCQjQvfd
 ```
 
 Use `node validator/pq.mjs --devnet --extended --failover` with the
-dedicated test payer for a fresh payout. Adding --disaster rotates the
+dedicated test payer for a fresh payout. The current writer uses OnFinality
+with 1.5 seconds between requests and checks confirmation via the primary.
+Adding --disaster requires a dedicated empty standby keypair as documented
+in [resilience](resilience.md). It rotates the
 key, exercises guardian recovery and replaces the fee payer after a
 partial upload. A timed-out broadcast must be reconciled before retrying.
-Never run these disposable fixtures with real assets.
+Never run these disposable fixtures with real assets. Run
+`node validator/check-submit.mjs` offline to check unavailable providers,
+unknown outcomes, signature mismatches, wrong genesis and expired submissions.
+An ambiguous broadcast may retry the identical signed bytes only.
+
+## Incident notes
+
+Two combined test fixtures stopped before payout. The first required the
+original fee payer after relay replacement. The second hit Tatum's anonymous
+five-request-per-minute quota before obtaining a signature. Each fixture
+funded a temporary relay with 0.09 devnet SOL and locked 0.001 devnet SOL
+and 100 disposable token units. The in-memory fixture signers are gone.
+The original relay reclaimed the two partial upload deposits. Do not
+count the remaining standby funds or their prepared caches as recoverable.
+The harness now checks the original sponsor and standby roles separately
+and requires the operator to retain an empty devnet-only standby keypair.
+Fixture wallet and ML-DSA keys are still disposable.
 
 ## Limits
 

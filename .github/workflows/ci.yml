@@ -42,6 +42,7 @@ jobs:
           npm audit --audit-level=high
           node --check expiry.mjs
           node check-production.mjs
+          node check-submit.mjs
       - working-directory: governance
         run: |
           npm ci --ignore-scripts

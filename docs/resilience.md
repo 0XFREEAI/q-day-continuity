@@ -42,7 +42,9 @@ node validator/verify-vault.mjs 3uJPhWtWvm3i64zEq6HLeoARk8NB6T2uq3wvXv4y4LGEjRwp
 ```
 
 For fresh disposable tests, configure QDAY_DEVNET_PAYER as in the vault
-guide. Both commands spend devnet SOL. Run sequentially.
+guide. For --disaster also set QDAY_DEVNET_STANDBY to a dedicated empty
+test keypair file outside Git. Keep it until the rent return is finalized.
+Both commands spend devnet SOL. Run sequentially.
 
 ```sh
 node validator/expiry.mjs
