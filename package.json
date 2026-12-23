@@ -22,7 +22,7 @@
   "types": "./src/index.d.ts",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/continuity.js && node --check src/state.js"
+    "check": "node --check src/index.js && node --check src/continuity.js && node --check src/state.js && node --check src/protocol.js && node --check src/solana.js"
   },
   "engines": {
     "node": ">=20"

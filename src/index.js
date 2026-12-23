@@ -5,3 +5,12 @@ export {
   verifyRecovery
 } from "./continuity.js";
 export { canonicalize, sha256Hex, stateCommitment, qidFor } from "./state.js";
+export {
+  PROTOCOL_VERSION,
+  ENVELOPE_KIND,
+  validateFreezeFrame,
+  validateRecoveryRequest,
+  encodeRecoveryEnvelope,
+  decodeRecoveryEnvelope
+} from "./protocol.js";
+export { buildFreezeFramePlan, buildRecoveryPlan } from "./solana.js";

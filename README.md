@@ -62,10 +62,24 @@ const receipt = verifyRecovery({
 });
 ```
 
+Create a deterministic wire envelope and a Solana adapter plan:
+
+```js
+import { encodeRecoveryEnvelope, buildRecoveryPlan } from "@opengrant/q-day-continuity";
+
+const envelope = encodeRecoveryEnvelope({ freezeFrame: frame, recovery: recoveryInput });
+const plan = buildRecoveryPlan({ programId: "your-program-id", freezeFrame: frame, recovery: recoveryInput });
+```
+
+The envelope is versioned canonical JSON. The Solana plan describes instruction,
+account, and data intent but does not sign or submit a transaction.
+
 ## Architecture
 
 - `src/state.js` — canonical serialization, SHA-256 commitments, and qID derivation.
 - `src/continuity.js` — identity, Freeze-Frame, and recovery state machine.
+- `src/protocol.js` — versioned recovery envelopes and strict object validation.
+- `src/solana.js` — deterministic instruction plans for a future web3/Anchor adapter.
 - `src/index.d.ts` — public TypeScript declarations.
 - `docs/protocol.md` — protocol object model and threat model.
 - `test/` — deterministic behavior tests.
@@ -78,6 +92,9 @@ const receipt = verifyRecovery({
 4. Add SPL Token, ATA, and protocol-specific state invariants.
 5. Add adversarial replay, race, and compromised-key tests.
 6. Publish a conformance suite and Q-Day readiness GitHub Action.
+
+Real PQ signature verification, Solana program code, account proofs, and an
+independent security audit are intentionally outside this reference SDK.
 
 ## Security
 

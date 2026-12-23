@@ -30,6 +30,21 @@ A valid receipt records the qID, the previous state commitment, the next signing
 
 The model assumes the classical signing key may be compromised after the Freeze-Frame is finalized. It does not assume that a compromised key can be trusted to authorize recovery. Recovery authorization must be verified by an independent, audited PQ adapter.
 
+## Versioned recovery envelope
+
+`encodeRecoveryEnvelope` serializes `{ kind, version, freezeFrame, recovery }`
+using canonical JSON ordering. `decodeRecoveryEnvelope` validates the protocol
+version, qID relationship, slot, allowlist, and SHA-256 commitment shape before
+returning the object. This makes the envelope suitable for hashing, signing,
+fixtures, and cross-language conformance tests.
+
+## Solana adapter boundary
+
+`buildFreezeFramePlan` and `buildRecoveryPlan` return deterministic instruction
+plans with explicit account signer/writable intent. They do not sign transactions,
+contact RPC, or claim that an on-chain account exists. A future Solana package can
+compile these plans into `@solana/web3.js` or Anchor instructions.
+
 ## Solana implementation plan
 
 1. Define an on-chain Freeze-Frame account and versioned instruction ABI.

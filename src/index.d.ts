@@ -35,3 +35,18 @@ export function qidFor(namespace: string, identity: string): string;
 export function createIdentity(input: { namespace?: string; identity: string; scheme?: Scheme; metadata?: Record<string, unknown> }): ContinuityIdentity;
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
 export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
+export const PROTOCOL_VERSION: 1;
+export const ENVELOPE_KIND: "q-day-continuity/recovery";
+export function validateFreezeFrame(frame: FreezeFrame): FreezeFrame;
+export function validateRecoveryRequest(recovery: RecoveryRequest): RecoveryRequest;
+export function encodeRecoveryEnvelope(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest }): string;
+export function decodeRecoveryEnvelope(encoded: string): { kind: typeof ENVELOPE_KIND; version: 1; freezeFrame: FreezeFrame; recovery: RecoveryRequest };
+export interface SolanaInstructionPlan {
+  protocolVersion: 1;
+  programId: string;
+  instruction: "freeze_frame" | "recover_identity";
+  accounts: Record<string, { pubkey: string; isSigner: boolean; isWritable: boolean }>;
+  data: Record<string, unknown>;
+}
+export function buildFreezeFramePlan(input: { programId: string; qid: string; cutOffSlot: number; stateCommitment: string; recoveryKeyIds?: string[] }): SolanaInstructionPlan;
+export function buildRecoveryPlan(input: { programId: string; freezeFrame: FreezeFrame; recovery: RecoveryRequest }): SolanaInstructionPlan;
