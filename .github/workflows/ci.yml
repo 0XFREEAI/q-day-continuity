@@ -23,3 +23,5 @@ jobs:
       - run: cargo test --workspace --locked --features local-classical
       - run: cargo test --workspace --locked --features vault-devnet
       - run: node --check validator/pq.mjs
+      - run: node --check validator/verify-policy.mjs
+      - run: node --check validator/verify-vault.mjs

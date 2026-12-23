@@ -1,10 +1,20 @@
 # Security Policy
 
-This repository is an early reference implementation, not a custody system and not production cryptography.
+This repository contains experimental custody code deployed on Solana devnet.
+Use disposable test keys and assets only. The fixtures discard signing keys.
 
 ## Scope
 
-The current code provides deterministic identity and state commitments plus a recovery-policy state machine. It does not verify Falcon, ML-DSA, XMSS, Solana transaction signatures, or on-chain account proofs.
+The on-chain vault verifies ML-DSA-44 with prepared keys. The Solana
+runtime checks transaction signers. The legacy SDK has caller-provided
+verifiers and symbolic plans. Scheme labels alone provide no authorization.
+Falcon and XMSS have no on-chain verifier here.
+
+The test upgrade authority can replace program code. A guardian quorum
+can select a recovery key after a delay. An attacker who controls the
+primary key can veto fallback or recover after cutoff. Use independent
+devices and administrative domains for all four keys. Never use the
+short fixture delay for real custody.
 
 ## Reporting
 
@@ -14,4 +24,4 @@ Never include seed phrases, private keys, session cookies, access tokens, or rec
 
 ## Production gate
 
-Before production use, the project must add audited signature adapters, Solana account proofs, replay protection, a deployed recovery program, formal state-invariant definitions, and an independent security review.
+Mainnet is disabled. See the [release review](docs/mainnet-review.md).

@@ -15,6 +15,13 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
+### Recovery policy on devnet
+
+New vaults can enroll three ML-DSA-44 guardians before locking. The
+[v5 policy guide](docs/policy-v5.md) covers rotation, delayed fallback,
+veto and early exit. Existing locked v4 vaults keep their original policy.
+Read the [mainnet review](docs/mainnet-review.md) before evaluating custody.
+
 ### Lost-key vault on devnet
 
 The [v4 vault report](docs/vault-v4.md) includes finalized transactions

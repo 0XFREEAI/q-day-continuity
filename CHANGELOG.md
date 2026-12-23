@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added pre-lock guardian enrollment, two-phase ML-DSA recovery key rotation, delayed two-of-three fallback, veto, and jointly authorized emergency exit on devnet.
+
 - Added pre-enrolled v4 token and SOL vaults with separate signed lock and recovery messages, plus a devnet receipt checker.
 
 - Breaking v3 binary message domain, prepared verifier cache, minimum balance checks, optional account data commitments and cooperative changes of token account ownership.

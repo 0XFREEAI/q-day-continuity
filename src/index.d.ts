@@ -36,6 +36,11 @@ export function createIdentity(input: { namespace?: string; identity: string; sc
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
 export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
 export const PROTOCOL_VERSION: 1;
+export function decodePolicy(bytes: Uint8Array): {
+  guardians: Uint8Array[]; delay: bigint; votes: Uint8Array[]; proposed: Uint8Array;
+  ready: bigint; counters: bigint[]; exitVotes: boolean[]; exit: boolean;
+};
+export function policyMessage(action: "rotate" | "guardian" | "veto" | "accept" | "exit-vote" | "exit", fields: Parameters<typeof pqRecoveryMessage>[0], counter?: bigint): Uint8Array;
 export function vaultMessage(action: "lock" | "recover", fields: Parameters<typeof pqRecoveryMessage>[0]): Uint8Array;
 export function positionRoot(positions: readonly {address: Uint8Array; program: Uint8Array; account: {owner: Uint8Array; data: Uint8Array; executable: boolean}}[]): Uint8Array;
 export function pqChunks(publicKey: Uint8Array, signature: Uint8Array): { offset: number; bytes: Uint8Array }[];

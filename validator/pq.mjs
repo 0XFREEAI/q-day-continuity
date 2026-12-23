@@ -3,12 +3,20 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { Connection, PublicKey, Keypair, SystemProgram, Transaction, TransactionInstruction,
   ComputeBudgetProgram, sendAndConfirmTransaction } from "@solana/web3.js";
-import { pqChunks, pqRecoveryMessage, vaultMessage } from "../src/pq.js";
+import { pqChunks, pqRecoveryMessage, vaultMessage, policyMessage } from "../src/pq.js";
 
 const devnet=process.argv.includes("--devnet");
 let nextRequest=0;
 const rpc = new Connection(devnet?"https://api.devnet.solana.com":"http://127.0.0.1:18899",{
   commitment:"confirmed",
+  fetch:async(url,options)=>{
+    for(let attempt=0;;attempt++){
+      const response=await fetch(url,options);
+      if(response.status!==429 || attempt>=4) return response;
+      await response.body?.cancel();
+      await wait(Math.max(5000*2**attempt,1000*Number(response.headers.get("retry-after")||0)));
+    }
+  },
   fetchMiddleware: (url,options,run)=>{
     if(!devnet) return run(url,options);
     const start=Math.max(Date.now(),nextRequest);
@@ -17,7 +25,9 @@ const rpc = new Connection(devnet?"https://api.devnet.solana.com":"http://127.0.
   }
 });
 if(devnet) assert.equal(await rpc.getGenesisHash(),"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
-const vault=process.argv.includes("--vault");
+const early=process.argv.includes("--exit");
+const policyMode=early || process.argv.includes("--policy");
+const vault=policyMode || process.argv.includes("--vault");
 const programId = new PublicKey(vault?"8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn":"HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj");
 let relay = devnet ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse((await import("node:fs")).readFileSync(process.env.QDAY_DEVNET_PAYER,"utf8")))) : Keypair.generate();
 let wallet=Keypair.generate();
@@ -32,19 +42,20 @@ const info = key => rpc.getAccountInfo(key);
 const rows = [];
 async function send(name,keys,...args) {
   const tx = new Transaction();
-  if (["finalize","lock_vault","recover_vault"].includes(name)) tx.add(ComputeBudgetProgram.setComputeUnitLimit({units:400000}));
+  if (["finalize","lock_vault","recover_vault","key_action"].includes(name)) tx.add(ComputeBudgetProgram.setComputeUnitLimit({units:400000}));
   if(name==="prepare") tx.add(ComputeBudgetProgram.setComputeUnitLimit({units:1350000}),
     SystemProgram.createAccount({fromPubkey:payer,newAccountPubkey:cache.publicKey,space:20616,programId,
       lamports:await rpc.getMinimumBalanceForRentExemption(20616)}));
   tx.add(new TransactionInstruction({programId,keys,data:Buffer.concat([hash("global:"+name).subarray(0,8),...args])}));
   const signers=({prepare:[relay,cache],migrate:[relay,wallet,next],enroll:[relay,wallet],
-    register_vault:[relay,wallet],lock_vault:[relay,wallet],recover_vault:[relay,next]})[name]??[relay];
+    register_vault:[relay,wallet],bind_guardians:[relay,wallet],lock_vault:[relay,wallet],recover_vault:[relay,next]})[name]??[relay];
   if(!wallet) assert.ok(keys.every(k=>!k.pubkey.equals(owner)) && signers.every(k=>!k.publicKey.equals(owner)));
   const sig = await sendAndConfirmTransaction(rpc,tx,signers,
     {commitment:"confirmed",preflightCommitment:"confirmed"});
   const bytes = tx.serialize().length;
   assert.ok(bytes<=1232);
-  if(devnet) console.log(name,sig);
+  if(devnet) console.log(name,name==="key_action"?args[0][0]:"",sig);
+  if(devnet && ["begin_upload","append","release_cache"].includes(name)) return;
   let result;
   for(let i=0;i<8&&!result;i++){
     result=await rpc.getTransaction(sig,{commitment:"confirmed",maxSupportedTransactionVersion:0});
@@ -88,21 +99,38 @@ const keyHash=hash(pk), domain=hash(await rpc.getGenesisHash());
 const frame=vault?pda("vault4",owner,token):pda("pq",owner);
 let upload=pda("proof",frame,payer);
 if(vault) {
-  const cutoff=BigInt(await rpc.getSlot()+(devnet?220:40));
+  const cutoff=BigInt(await rpc.getSlot()+(early?2000:devnet?300:40));
+  const policy=pda("policy",frame);
+  const pair=()=>{
+    const keys=generateKeyPairSync("ml-dsa-44");
+    const pk=keys.publicKey.export({format:"der",type:"spki"}).subarray(-1312);
+    return {pk,privateKey:keys.privateKey,id:hash(pk)};
+  };
+  const guardians=[pair(),pair(),pair()];
+  let current={pk,privateKey,id:keyHash};
+  const delay=devnet?140n:32n;
   const amount=1000000n;
   const state=hash(Buffer.concat([Buffer.from("qday/vault/assets/v4"),token.toBuffer(),
     tokenProgram.toBuffer(),mint.toBuffer(),u64(100n),u64(amount)]));
   const fields={program:programId.toBuffer(),frame:frame.toBuffer(),domain,owner:owner.toBuffer(),cutoff,keyHash,state};
   const accounts=()=>[meta(frame),meta(upload,true),signer];
   const proof=()=>[meta(token,true),meta(tokenProgram),meta(upload,true),signer,meta(cache.publicKey)];
-  async function stage(action,destination){
-    const message=vaultMessage(action,{...fields,destination});
+  async function stage(action,destination,key=current,counter=0n){
+    const message=["lock","recover"].includes(action)?vaultMessage(action,{...fields,destination}):policyMessage(action,{...fields,destination},counter);
     await send("begin_upload",[...accounts(),system]);
-    for(const {offset,bytes} of pqChunks(pk,sign(null,message,privateKey)))
+    for(const {offset,bytes} of pqChunks(key.pk,sign(null,message,key.privateKey)))
       await send("append",accounts(),num(offset,2),num(bytes.length,4),bytes);
   }
   await send("register_vault",[meta(frame,true),meta(owner,false,true),meta(token),meta(mint),signer,system],u64(cutoff),keyHash,domain,u64(amount));
   const registered=await info(frame);
+  if(policyMode){
+    const bind=keys=>send("bind_guardians",[meta(frame,true),meta(token),meta(owner,false,true),meta(policy,true),signer,system],
+      ...keys.map(g=>g.id),u64(delay));
+    await assert.rejects(bind([guardians[0],guardians[0],guardians[2]]),/InvalidKeySet/);
+    await bind(guardians);
+    fields.domain=hash(Buffer.concat([Buffer.from("qday/policy/v5"),domain,...guardians.map(g=>g.id),u64(delay)]));
+    assert.deepEqual((await info(frame)).data.subarray(80,112),fields.domain);
+  }
   assert.deepEqual(registered.data.subarray(112,144),state);
   await stage("lock",Buffer.alloc(32));
   await send("prepare",[...accounts(),meta(cache.publicKey,true,true)]);
@@ -111,7 +139,73 @@ if(vault) {
   assert.equal((await info(frame)).lamports,registered.lamports+Number(amount));
   console.log("Locked",frame.toBase58(),"old owner",owner.toBase58());
   wallet=null;
-  if(!devnet){
+  if(policyMode){
+    const release=()=>send("release_cache",[meta(cache.publicKey,true),signer]);
+    const prepare=async()=>{
+      cache=Keypair.generate();
+      await send("prepare",[...accounts(),meta(cache.publicKey,true,true)]);
+    };
+    const actions=["rotate","guardian","veto","accept","exit-vote"];
+    const act=(id,target)=>send("key_action",[meta(frame,true),meta(policy,true),meta(upload,true),signer,meta(cache.publicKey)],Buffer.of(id),target);
+    const execute=async(id,key,target,waitUntil=0n)=>{
+      await stage(actions[id],target,key);
+      await prepare();
+      if(waitUntil){
+        if(BigInt(await rpc.getSlot())+5n<waitUntil) await assert.rejects(act(id,target),/DelayActive/);
+        while(BigInt(await rpc.getSlot())<waitUntil+1n) await wait(devnet?1800:300);
+      }
+      await act(id,target);
+      if(id!==1 && id!==4){
+        fields.domain=hash(Buffer.concat([Buffer.from("qday/epoch/v5"),fields.domain,Buffer.of(id),target]));
+        if(id===3) fields.keyHash=target;
+        const updated=(await info(frame)).data;
+        assert.deepEqual(updated.subarray(80,112),fields.domain);
+        assert.deepEqual(updated.subarray(48,80),fields.keyHash);
+      }
+      await release();
+    };
+    await release();
+    if(!early){
+      const rotated=pair();
+      await execute(0,current,rotated.id);
+      await execute(3,rotated,rotated.id);
+      if(!devnet){
+        await stage("rotate",pair().id,current);
+        await prepare();
+        await assert.rejects(act(0,pair().id),/UnknownRecoveryKey/);
+        await send("cancel_upload",accounts());
+        await release();
+      }
+      current=rotated;
+    }
+    const replacement=pair(), target=early?next.publicKey.toBuffer():replacement.id;
+    const id=early?4:1;
+    await execute(id,guardians[0],target);
+    assert.deepEqual((await info(policy)).data.subarray(208,240),Buffer.alloc(32));
+    if(!devnet && !early){
+      await stage("guardian",target,guardians[0]);
+      await prepare();
+      await assert.rejects(act(id,target),/DuplicateVote/);
+      await send("cancel_upload",accounts());
+      await release();
+      await execute(1,guardians[1],target);
+      await execute(2,current,Buffer.alloc(32));
+      assert.deepEqual((await info(policy)).data.subarray(208,240),Buffer.alloc(32));
+      await execute(1,guardians[0],target);
+    }
+    await execute(id,guardians[1],target);
+    const approved=(await info(policy)).data;
+    assert.deepEqual(approved.subarray(208,240),target);
+    const ready=approved.readBigUInt64LE(240);
+    assert.ok(ready>0n);
+    if(!early){
+      await execute(3,replacement,target,ready);
+      current=replacement;
+    }
+    await stage(early?"exit":"recover",next.publicKey.toBuffer());
+    await prepare();
+    if(early) while(BigInt(await rpc.getSlot())<=ready) await wait(devnet?1800:300);
+  } else if(!devnet){
     await send("release_cache",[meta(cache.publicKey,true),signer]);
     assert.equal(await info(cache.publicKey),null);
     cache=Keypair.generate();
@@ -121,13 +215,15 @@ if(vault) {
     upload=pda("proof",frame,payer);
     await rpc.confirmTransaction(await rpc.requestAirdrop(payer,1e9),"confirmed");
   }
-  await stage("recover",next.publicKey.toBuffer());
-  if(!devnet) await send("prepare",[...accounts(),meta(cache.publicKey,true,true)]);
-  const recover=dest=>send("recover_vault",[meta(frame,true),meta(dest,true,true),...proof()]);
-  if(!devnet) await assert.rejects(recover(next.publicKey),/CutoffNotReached/);
-  while(BigInt(await rpc.getSlot())<=cutoff+1n) await wait(devnet?1800:250);
+  if(!policyMode){
+    await stage("recover",next.publicKey.toBuffer());
+    if(!devnet) await send("prepare",[...accounts(),meta(cache.publicKey,true,true)]);
+  }
+  const recover=dest=>send("recover_vault",[meta(frame,true),meta(dest,true,true),...proof(),...(early?[meta(policy)]:[])]);
+  if(!devnet&&!policyMode) await assert.rejects(recover(next.publicKey),/CutoffNotReached/);
+  if(!early) while(BigInt(await rpc.getSlot())<=cutoff+1n) await wait(devnet?1800:250);
   // Substitute the paying relay as destination while retaining a valid signer.
-  await assert.rejects(send("recover_vault",[meta(frame,true),meta(payer,true,true),...proof(),meta(next.publicKey,false,true)]),/InvalidRecoveryProof/);
+  await assert.rejects(send("recover_vault",[meta(frame,true),meta(payer,true,true),...proof(),...(early?[meta(policy)]:[]),meta(next.publicKey,false,true)]),early?/NoProposal/:/InvalidRecoveryProof/);
   assert.deepEqual((await info(token)).data.subarray(32,64),frame.toBuffer());
   await recover(next.publicKey);
   const migrated=(await info(token)).data;

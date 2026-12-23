@@ -12,6 +12,150 @@ const MAX_KEYS: usize = 16;
 pub mod qday {
     use super::*;
 
+    pub fn bind_guardians(
+        ctx: Context<BindGuardians>,
+        guardians: [[u8; 32]; 3],
+        delay: u64,
+    ) -> Result<()> {
+        let f = &mut ctx.accounts.frame;
+        require!(
+            f.floors[2] == 0 && f.recovered == 0 && Clock::get()?.slot < f.cutoff,
+            Fault::InvalidCutoff
+        );
+        require!((32..=10_000_000).contains(&delay), Fault::InvalidCutoff);
+        for (i, k) in guardians.iter().enumerate() {
+            require!(
+                *k != [0; 32] && *k != f.key_hash && !guardians[..i].contains(k),
+                Fault::InvalidKeySet
+            );
+        }
+        f.domain = hashv(&[
+            b"qday/policy/v5",
+            &f.domain,
+            &guardians[0],
+            &guardians[1],
+            &guardians[2],
+            &delay.to_le_bytes(),
+        ])
+        .to_bytes();
+        ctx.accounts.policy.set_inner(Policy {
+            guardians,
+            delay,
+            ..Policy::default()
+        });
+        Ok(())
+    }
+
+    // Actions 0..4: rotation, guardian vote, veto, acceptance, early exit vote.
+    pub fn key_action(ctx: Context<KeyAction>, action: u8, candidate: [u8; 32]) -> Result<()> {
+        let a = ctx.accounts;
+        let f = &mut a.frame;
+        let p = &mut a.policy;
+        require!(f.recovered == 0 && f.floors[2] == 1, Fault::VaultNotLocked);
+        let slot = Clock::get()?.slot;
+        let signer = hashv(&[a.upload.bytes.get(..1312).ok_or(Fault::InvalidChunk)?]).to_bytes();
+        if action != 2 {
+            require!(
+                candidate != [0; 32]
+                    && candidate != f.key_hash
+                    && !p.guardians.contains(&candidate),
+                Fault::InvalidKeySet
+            );
+        }
+        let mut vote = None;
+        let label: &[u8] = match action {
+            0 => {
+                require!(signer == f.key_hash, Fault::UnknownRecoveryKey);
+                b"qday/rotate/v5"
+            }
+            1 | 4 => {
+                let i = p
+                    .guardians
+                    .iter()
+                    .position(|g| *g == signer)
+                    .ok_or(Fault::UnknownRecoveryKey)?;
+                require!(
+                    p.votes[i] != candidate || p.exit_votes[i] != (action == 4),
+                    Fault::DuplicateVote
+                );
+                vote = Some(i);
+                if action == 1 {
+                    b"qday/guardian/v5"
+                } else {
+                    b"qday/exit-vote/v5"
+                }
+            }
+            2 => {
+                require!(
+                    signer == f.key_hash && candidate == [0; 32],
+                    Fault::UnknownRecoveryKey
+                );
+                b"qday/veto/v5"
+            }
+            3 => {
+                require!(
+                    !p.exit && signer == candidate && p.proposed == candidate,
+                    Fault::NoProposal
+                );
+                require!(slot >= p.ready, Fault::DelayActive);
+                b"qday/accept/v5"
+            }
+            _ => return err!(Fault::InvalidAction),
+        };
+        let payload = if let Some(i) = vote {
+            hashv(&[&candidate, &p.counters[i].to_le_bytes()]).to_bytes()
+        } else {
+            candidate
+        };
+        verify_as(f, &a.upload, &a.cache, label, &payload, signer)?;
+        if let Some(i) = vote {
+            p.votes[i] = candidate;
+            p.counters[i] = p.counters[i].checked_add(1).ok_or(Fault::InvalidAction)?;
+            p.exit_votes[i] = action == 4;
+            let quorum = |target, exit| {
+                (0..3)
+                    .filter(|&j| p.votes[j] == target && p.exit_votes[j] == exit)
+                    .count()
+                    >= 2
+            };
+            let approved = quorum(candidate, action == 4);
+            if p.ready != 0 && !quorum(p.proposed, p.exit) {
+                p.ready = 0;
+                p.proposed = [0; 32];
+                p.exit = false;
+            }
+            if p.ready == 0 && approved {
+                p.proposed = candidate;
+                p.exit = action == 4;
+                p.ready = slot.checked_add(p.delay).ok_or(Fault::InvalidCutoff)?;
+            }
+        } else {
+            // Advance the signing domain on every primary action, including veto.
+            f.domain = hashv(&[b"qday/epoch/v5", &f.domain, &[action], &candidate]).to_bytes();
+            p.votes = [[0; 32]; 3];
+            p.exit_votes = [false; 3];
+            p.exit = false;
+            p.counters = [0; 3];
+            p.proposed = [0; 32];
+            p.ready = 0;
+            if action == 0 {
+                p.proposed = candidate;
+            }
+            if action == 3 {
+                f.key_hash = candidate;
+            }
+        }
+        emit!(KeyActionRecorded {
+            frame: f.key(),
+            action,
+            signer,
+            candidate,
+            ready: p.ready,
+            domain: f.domain
+        });
+        Ok(())
+    }
+
     pub fn register_vault(
         ctx: Context<RegisterVault>,
         cutoff: u64,
@@ -98,20 +242,33 @@ pub mod qday {
         let slot = Clock::get()?.slot;
         require!(f.recovered == 0, Fault::AlreadyRecovered);
         require!(f.floors[2] == 1, Fault::VaultNotLocked);
-        require!(slot > f.cutoff, Fault::CutoffNotReached);
         let dest = a.destination.key();
         require!(
             dest != f.owner && dest != f.key() && a.destination.data_is_empty(),
             Fault::InvalidIdentity
         );
         check_vault(f, &a.token, f.key())?;
-        verify_vault(
-            f,
-            &a.upload,
-            &a.cache,
-            b"qday/vault/recover/v4",
-            &dest.to_bytes(),
-        )?;
+        let action: &[u8] = if slot <= f.cutoff {
+            let account = ctx
+                .remaining_accounts
+                .first()
+                .ok_or(Fault::CutoffNotReached)?;
+            let expected = Pubkey::find_program_address(&[b"policy", f.key().as_ref()], &ID).0;
+            require!(
+                account.key() == expected && *account.owner == ID,
+                Fault::NoProposal
+            );
+            let p = Policy::try_deserialize(&mut &account.try_borrow_data()?[..])?;
+            require!(
+                p.exit && p.ready > 0 && p.proposed == dest.to_bytes(),
+                Fault::NoProposal
+            );
+            require!(slot >= p.ready, Fault::DelayActive);
+            b"qday/exit/v5"
+        } else {
+            b"qday/vault/recover/v4"
+        };
+        verify_vault(f, &a.upload, &a.cache, action, &dest.to_bytes())?;
         let token_key = a.token.key();
         let seeds: &[&[u8]] = &[
             b"vault4",
@@ -208,10 +365,8 @@ pub mod qday {
             .get(..1312)
             .ok_or(Fault::InvalidChunk)?;
         let key = hashv(&[pk]).to_bytes();
-        require!(
-            key == ctx.accounts.frame.key_hash,
-            Fault::UnknownRecoveryKey
-        );
+        // A guardian or candidate may prepare a key. Every consumer checks
+        // its own authorized fingerprint against both cache and upload.
         let mut buf = ctx.accounts.cache.try_borrow_mut_data()?;
         require!(
             buf.len() == CACHE_SIZE && buf[..8] == [0; 8],
@@ -490,6 +645,10 @@ pub enum Fault {
     InvalidChunk,
     InvalidAsset,
     VaultNotLocked,
+    DuplicateVote,
+    NoProposal,
+    DelayActive,
+    InvalidAction,
 }
 
 fn balances(owner: &SystemAccount, token: &UncheckedAccount) -> Result<[u64; 3]> {
@@ -614,6 +773,17 @@ fn verify_vault(
     action: &[u8],
     dest: &[u8; 32],
 ) -> Result<()> {
+    verify_as(f, upload, cache, action, dest, f.key_hash)
+}
+
+fn verify_as(
+    f: &Account<PqFrame>,
+    upload: &Upload,
+    cache: &UncheckedAccount,
+    action: &[u8],
+    dest: &[u8; 32],
+    expected: [u8; 32],
+) -> Result<()> {
     use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, Signature};
     require!(upload.bytes.len() == 3732, Fault::InvalidChunk);
     let (pk, sig) = upload.bytes.split_at(1312);
@@ -621,8 +791,8 @@ fn verify_vault(
     require!(
         buf.len() == CACHE_SIZE
             && &buf[..8] == b"QDAYKEY3"
-            && buf[8..40] == f.key_hash
-            && hashv(&[pk]).to_bytes() == f.key_hash,
+            && buf[8..40] == expected
+            && hashv(&[pk]).to_bytes() == expected,
         Fault::UnknownRecoveryKey
     );
     let msg = hashv(&[
@@ -746,6 +916,59 @@ pub struct PqFrame {
     pub recovered: u64,
     pub floors: [u64; 3],
     pub migrated: bool,
+}
+
+#[account]
+#[derive(InitSpace, Default)]
+pub struct Policy {
+    pub guardians: [[u8; 32]; 3],
+    pub delay: u64,
+    pub votes: [[u8; 32]; 3],
+    pub proposed: [u8; 32],
+    pub ready: u64,
+    pub counters: [u64; 3],
+    pub exit_votes: [bool; 3],
+    pub exit: bool,
+}
+
+#[event]
+pub struct KeyActionRecorded {
+    pub frame: Pubkey,
+    pub action: u8,
+    pub signer: [u8; 32],
+    pub candidate: [u8; 32],
+    pub ready: u64,
+    pub domain: [u8; 32],
+}
+
+#[derive(Accounts)]
+pub struct BindGuardians<'info> {
+    #[account(mut,has_one=owner,seeds=[b"vault4",owner.key().as_ref(),token.key().as_ref()],bump)]
+    pub frame: Account<'info, PqFrame>,
+    /// CHECK: seed only, committed by register_vault.
+    pub token: UncheckedAccount<'info>,
+    pub owner: Signer<'info>,
+    #[account(init,payer=payer,space=8+Policy::INIT_SPACE,seeds=[b"policy",frame.key().as_ref()],bump)]
+    pub policy: Account<'info, Policy>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct KeyAction<'info> {
+    // A policy can only be created against a canonical vault4 frame.
+    #[account(mut)]
+    pub frame: Account<'info, PqFrame>,
+    #[account(mut,seeds=[b"policy",frame.key().as_ref()],bump)]
+    pub policy: Account<'info, Policy>,
+    #[account(mut,close=relay,seeds=[b"proof",frame.key().as_ref(),relay.key().as_ref()],bump)]
+    pub upload: Account<'info, Upload>,
+    #[account(mut)]
+    pub relay: Signer<'info>,
+    /// CHECK: verified by verify_as.
+    #[account(owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
 }
 
 #[account]
