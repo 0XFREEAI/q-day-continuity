@@ -1,0 +1,25 @@
+name: Devnet checkpoint
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Last finalized slot observed by the primary
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Check finalized devnet state from a separate runner
+        env:
+          QDAY_MIN_SLOT: ${{ inputs.slot }}
+        run: node validator/continuity.mjs --resume

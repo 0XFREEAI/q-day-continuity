@@ -1,6 +1,14 @@
 [workspace]
-members = ["programs/qday"]
+members = ["programs/qday", "crates/wire"]
+exclude = ["vendor"]
 resolver = "2"
+
+[patch.crates-io]
+anchor-lang = { path = "vendor/anchor-lang" }
+solana-curve25519 = { path = "vendor/solana-curve25519" }
+solana-pubkey = { path = "vendor/solana-pubkey" }
+solana-instruction = { path = "vendor/solana-instruction" }
+solana-sysvar = { path = "vendor/solana-sysvar" }
 
 [profile.release]
 overflow-checks = true

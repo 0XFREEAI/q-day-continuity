@@ -19,6 +19,14 @@ jobs:
       - run: npm run check
       - run: npm pack --dry-run
       - run: cargo fmt --all -- --check
+      - name: Verify pinned SDK source and dependency substitutions
+        run: |
+          python3 tools/vendor.py
+          git diff --exit-code -- vendor
+          test -z "$(git status --porcelain --untracked-files=all vendor)"
+          cargo tree --locked -i curve25519-dalek@5.1.0
+          cargo tree --locked -i grovedb-bincode@2.1.0
+          node --check validator/continuity.mjs
       - run: cargo test --workspace --locked
       - run: cargo test --workspace --locked --features local-classical
       - run: cargo test --workspace --locked --features vault-devnet

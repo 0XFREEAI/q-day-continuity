@@ -1,0 +1,7 @@
+{
+  "anchor-lang-0.32.1": "e67d85d5376578f12d840c29ff323190f6eecd65b00a0b5f2b2f232751d049cc",
+  "solana-curve25519-2.3.13": "eae4261b9a8613d10e77ac831a8fa60b6fa52b9b103df46d641deff9f9812a23",
+  "solana-instruction-2.3.3": "bab5682934bd1f65f8d2c16f21cb532526fcc1a09f796e2cacdb091eee5774ad",
+  "solana-pubkey-2.4.0": "9b62adb9c3261a052ca1f999398c388f1daf558a1b492f60a6d9e64857db4ff1",
+  "solana-sysvar-2.3.0": "b8c3595f95069f3d90f275bb9bd235a1973c4d059028b0a7f81baca2703815db"
+}

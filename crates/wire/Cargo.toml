@@ -1,0 +1,11 @@
+[package]
+name = "qday-wire"
+version = "0.1.0"
+edition = "2021"
+authors = ["0xFree"]
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = "1"
+codec = { package = "grovedb-bincode", version = "=2.1.0", default-features = false, features = ["std","serde"] }
