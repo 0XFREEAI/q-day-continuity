@@ -3,6 +3,10 @@
 **Decision — keep mainnet disabled.** The evidence covers development
 fixtures. No independent cryptographic or custody audit has been supplied.
 
+See the [audit brief](audit-brief.md), [initial governance ceremony](production-governance.md)
+and [devnet recovery results](resilience.md). The proposed 3-of-5 policy
+and 48-hour delay have not been approved or provisioned.
+
 ## Scope and trust
 
 - The vault controls deposited lamports and one pre-enrolled token account.
@@ -41,7 +45,8 @@ fixtures. No independent cryptographic or custody audit has been supplied.
 | User protection | Independent guardian enrollment checks, recovery key backup drills, monitoring and a deployment-specific minimum delay |
 | Custody | Independent review of PDA authority, CPI, prepared caches, guardian voting and domain replay, rent lifecycle and cutoffs |
 | Cryptography | Independent review of pinned ML-DSA and SHAKE dependencies, upstream release overflow setting, test vectors, worst-case compute and dependency provenance |
-| Operations | Review of provider outages, partially submitted proofs, guardian loss, expired registration and emergency recovery under congestion |
+| Operations | Cold restart and independent RPC failover, expired registration, sustained congestion, physical backup restoration and incident response rehearsal |
+| Dependencies | Resolve or independently disposition the two RustSec items in the audit brief |
 | Asset scope | Approved program IDs, supported extension combinations and protocol-specific invariants for any additional assets |
 
 Before any release, reproduce each devnet flow from clean dependencies and

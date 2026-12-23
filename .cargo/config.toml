@@ -1,0 +1,3 @@
+# RUSTSEC-2026-0620. Keep native x86_64 test builds on the serial backend.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["--cfg", 'curve25519_dalek_backend="serial"']

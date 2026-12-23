@@ -6,13 +6,18 @@ import { Connection, PublicKey, Keypair, SystemProgram, Transaction, Transaction
 import { pqChunks, pqRecoveryMessage, vaultMessage, policyMessage } from "../src/pq.js";
 
 const devnet=process.argv.includes("--devnet");
+const disaster=process.argv.includes("--disaster");
+const faults=[];
+let standby,original,abandoned;
 let nextRequest=0;
 const rpc = new Connection(devnet?"https://api.devnet.solana.com":"http://127.0.0.1:18899",{
   commitment:"confirmed",
   fetch:async(url,options)=>{
     for(let attempt=0;;attempt++){
-      const response=await fetch(url,options);
-      if(response.status!==429 || attempt>=4) return response;
+      const status=faults.length && JSON.parse(options.body).method==="getAccountInfo" ? faults.shift() : null;
+      if(status) console.log("Injected read failure",status);
+      const response=status?new Response(null,{status}):await fetch(url,options);
+      if((response.status!==429 && !(response.status===503 && JSON.parse(options.body).method==="getAccountInfo")) || attempt>=4) return response;
       await response.body?.cancel();
       await wait(Math.max(5000*2**attempt,1000*Number(response.headers.get("retry-after")||0)));
     }
@@ -26,7 +31,8 @@ const rpc = new Connection(devnet?"https://api.devnet.solana.com":"http://127.0.
 });
 if(devnet) assert.equal(await rpc.getGenesisHash(),"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
 const early=process.argv.includes("--exit");
-const policyMode=early || process.argv.includes("--policy");
+const policyMode=early || disaster || process.argv.includes("--policy");
+if(disaster) assert.ok(devnet&&!early);
 const extended=process.argv.includes("--extended");
 const ray=process.argv.includes("--raydium");
 const funded=process.argv.includes("--funded");
@@ -43,6 +49,13 @@ let relay = devnet ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse((await imp
 let wallet=Keypair.generate();
 const next=Keypair.generate(), owner=wallet.publicKey;
 let cache=Keypair.generate(), payer=relay.publicKey;
+if(disaster){
+  assert.equal(payer.toBase58(),"J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
+  original=relay;
+  standby=Keypair.generate();
+  console.log("standby",standby.publicKey.toBase58(),await sendAndConfirmTransaction(rpc,
+    new Transaction().add(SystemProgram.transfer({fromPubkey:payer,toPubkey:standby.publicKey,lamports:90000000})),[relay],{commitment:"confirmed"}));
+}
 const pda = (tag,...keys) => PublicKey.findProgramAddressSync([Buffer.from(tag),...keys.map(k=>k.toBuffer())],programId)[0];
 const hash = input => createHash("sha256").update(input).digest();
 const meta = (pubkey,isWritable=false,isSigner=false) => ({pubkey,isWritable,isSigner});
@@ -52,6 +65,7 @@ const info = key => rpc.getAccountInfo(key);
 const rows = [];
 async function send(name,keys,...args) {
   const tx = new Transaction();
+  if(disaster && relay===standby) tx.add(ComputeBudgetProgram.setComputeUnitPrice({microLamports:1000}));
   if (["finalize","lock_vault","recover_vault","key_action"].includes(name)) tx.add(ComputeBudgetProgram.setComputeUnitLimit({units:400000}));
   if(name==="prepare") tx.add(ComputeBudgetProgram.setComputeUnitLimit({units:1350000}),
     SystemProgram.createAccount({fromPubkey:payer,newAccountPubkey:cache.publicKey,space:20616,programId,
@@ -163,8 +177,27 @@ if(vault) {
   async function stage(action,destination,key=current,counter=0n){
     const message=["lock","recover"].includes(action)?vaultMessage(action,{...fields,destination}):policyMessage(action,{...fields,destination},counter);
     await send("begin_upload",[...accounts(),system]);
-    for(const {offset,bytes} of pqChunks(key.pk,sign(null,message,key.privateKey)))
-      await send("append",accounts(),num(offset,2),num(bytes.length,4),bytes);
+    const chunks=[...pqChunks(key.pk,sign(null,message,key.privateKey))];
+    const append=({offset,bytes})=>send("append",accounts(),num(offset,2),num(bytes.length,4),bytes);
+    if(disaster && action==="recover"){
+      for(const chunk of chunks.slice(0,2)) await append(chunk);
+      abandoned=upload;
+      faults.push(429,503);
+      const partial=await info(abandoned);
+      assert.equal(faults.length,0);
+      assert.ok(partial.owner.equals(programId));
+      assert.equal(partial.data.readUInt32LE(8),chunks[2].offset);
+      assert.deepEqual(partial.data.subarray(12,12+chunks[2].offset),Buffer.concat(chunks.slice(0,2).map(c=>c.bytes)));
+      await assert.rejects(append(chunks[1]),/InvalidChunk/);
+      console.log("Interrupted",abandoned.toBase58(),chunks[2].offset,"duplicate rejected");
+      relay=standby;
+      payer=relay.publicKey;
+      signer=meta(payer,true,true);
+      upload=pda("proof",frame,payer);
+      assert.equal(await info(upload),null);
+      await send("begin_upload",[...accounts(),system]);
+    }
+    for(const chunk of chunks) await append(chunk);
   }
   const register=extra=>send("register_vault",[meta(frame,true),meta(owner,false,true),meta(token),meta(mint),signer,system,...extra],u64(cutoff),keyHash,domain,u64(amount));
   if(ray){
@@ -227,6 +260,11 @@ if(vault) {
         await release();
       }
       current=rotated;
+      if(disaster){
+        current=null;
+        guardians[2]=null;
+        console.log("Primary and third guardian unavailable");
+      }
     }
     const replacement=pair(), target=early?next.publicKey.toBuffer():replacement.id;
     const id=early?4:1;
@@ -286,6 +324,19 @@ if(vault) {
   await assert.rejects(send("begin_upload",[...accounts(),system]),/AlreadyRecovered/);
   await send("release_cache",[meta(cache.publicKey,true),signer]);
   assert.equal(await info(cache.publicKey),null);
+  if(disaster){
+    assert.ok(await info(abandoned));
+    console.log("return standby rent",await sendAndConfirmTransaction(rpc,new Transaction().add(
+      SystemProgram.transfer({fromPubkey:payer,toPubkey:original.publicKey,lamports:await rpc.getBalance(payer)-5000})
+    ),[standby],{commitment:"confirmed"}));
+    relay=original;
+    payer=relay.publicKey;
+    signer=meta(payer,true,true);
+    upload=abandoned;
+    await send("cancel_upload",accounts());
+    assert.equal(await info(abandoned),null);
+    console.log("Disaster drill completed");
+  }
   if(funded){
     assert.deepEqual((await info(nftPosition)).data,positionBytes);
     await withdraw(next);

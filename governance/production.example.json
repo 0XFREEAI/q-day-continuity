@@ -1,0 +1,19 @@
+{
+  "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "program": null,
+  "multisig": null,
+  "threshold": 3,
+  "delaySeconds": 172800,
+  "members": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "commit": null,
+  "elfSha256": null,
+  "auditSha256": null,
+  "runbookSha256": null,
+  "expiresAt": null
+}

@@ -28,6 +28,12 @@ jobs:
       - run: node --check validator/verify-governance.mjs
       - run: node --check governance/drill.mjs
       - run: node --check validator/funded.mjs
+      - working-directory: validator
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+          node --check expiry.mjs
+          node check-production.mjs
       - working-directory: governance
         run: |
           npm ci --ignore-scripts

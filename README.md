@@ -27,6 +27,8 @@ New vaults can enroll three ML-DSA-44 guardians before locking. The
 [v5 policy guide](docs/policy-v5.md) covers rotation, delayed fallback,
 veto and early exit. Existing locked v4 vaults keep their original policy.
 Read the [mainnet review](docs/mainnet-review.md) before evaluating custody.
+The [audit brief](docs/audit-brief.md), [governance ceremony](docs/production-governance.md)
+and [recovery drill](docs/resilience.md) document the current evidence and limitations.
 
 ### Lost-key vault on devnet
 
