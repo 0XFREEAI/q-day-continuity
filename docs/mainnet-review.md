@@ -49,9 +49,12 @@ verified actual vault recovery through the remote validator after stopping
 one of four voting processes. [Local escalation](local-escalation.md)
 recorded both outages. A [secondary VM shutdown](host-outage.md) tested
 recovery at 180 submitted TPS with 75% of the private stake surviving on
-one laptop. That laptop remains a single point of failure. Independent
-regional infrastructure, automatic host rejoin, production builds, external
-paging and production-specific recovery targets remain open.
+one laptop. A subsequent [three-machine run](routed-cluster.md) verified
+automatic secondary VM restart, link restoration and ledger reconciliation
+under a scripted outage. The laptop still hosts half the stake and routes
+the test network. Four independent hosts, hub-loss tolerance, unplanned
+outage detection, independent regional infrastructure, production builds,
+external paging and production-specific recovery targets remain open.
 
 ## Evidence required for release
 

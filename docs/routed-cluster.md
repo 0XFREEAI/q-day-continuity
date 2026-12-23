@@ -21,6 +21,49 @@ prove independent placement. This routed test still depends on the hub
 for traffic between peers, so moving peer2 alone cannot make it survive
 a hub outage.
 
+## Recorded result, 2026-12-23 UTC
+
+Agave 4.5.2 reported four active identities at 999,997,717,120 test
+lamports each. The placement check returned exit 2 as expected. Three
+machines were available. The missing independent fourth machine remains
+a release evidence gap.
+
+| Measurement | Result |
+|---|---:|
+| Load submissions | 16,200 over 90.002 s |
+| Maximum batch start deviation | 5 ms |
+| Landed by end slot 387 | 15,494 |
+| Landed later | 706 |
+| Eventually finalized | 16,200 |
+| Lock / payout slot | 86 / 132 |
+| Competing load signatures in payout block | 54 |
+| Recovery compute units | 275,127 |
+| Payout block cost / peak observed cost | 59,742,502 / 99,109,663 |
+| Shutdown request to confirmed loss | 9.006 s |
+| Confirmed loss to observed payout finality | 2.527 s |
+| Restart request to four-node reconciliation | 72.538 s |
+
+The 180 TPS figure is an offered rate. The rate by end slot was about
+172.15 load transactions per second. Each signed submission allowed 15
+RPC retries. The real vault payout used the VPS with no old-wallet
+signature. The client checked destination substitution, 1,000,000 test
+lamports, 100 token base units, Token-2022 extensions, replay and cleanup.
+The three survivor roots were at 136 while the guest remained at 97.
+The controller waited for the load window to end before restarting the
+guest, restored the tunnel on attempt one and rechecked the binary and
+genesis. No manual intervention was required in this three-machine run.
+All views matched and a later vote sample showed root 715 on all four.
+The incident opened, escalated and resolved locally.
+
+The measured fault was an orchestrated shutdown of the entire Mac test
+VM, not an unexpected power failure of a physical machine. The controller
+uses explicit fault signals and cannot detect arbitrary outages. A prior
+two-machine attempt required operator assistance after interface checks
+failed during restart. It is excluded from the results above.
+
+Private genesis `A6d9K2jEFQ6dLJXrJLbyfbGG8ZE7KPy2TRQKHnBv9n3f`.
+Payout `5n8kF3CnvDXR32v9zTX4jBAmj2Eqihk6YWk4aVZsgQh17RomHWKUoyTfcNHLmmkDLqJ3nA6jCUKTX54JPYVnVfYx`.
+
 ## Deployment
 
 1. Follow the pinned build and private genesis instructions in
