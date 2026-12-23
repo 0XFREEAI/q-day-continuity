@@ -1,0 +1,63 @@
+name: Four-host vault integration
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: qday-private-validator
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare isolated integration network
+        run: |
+          if ! command -v wg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends wireguard-tools
+          fi
+          sudo ip netns add qdfour
+      - name: Join disposable validator and verify finalized Q-Day payout
+        env:
+          LAB: ${{ secrets.QDAY_FOUR_EPHEMERAL }}
+        run: |
+          set -euo pipefail
+          test -n "$LAB"
+          umask 077
+          work=$(mktemp -d)
+          read -r endpoint peer key digest <<< "$LAB"
+          unset LAB
+          echo "::add-mask::$endpoint"
+          echo "::add-mask::$key"
+          cd "$work"
+          printf '%s\n' "$key" > tunnel.key
+          sudo ip link add qdfour-wg type wireguard
+          sudo ip link set qdfour-wg netns qdfour
+          sudo ip -n qdfour link set qdfour-wg name qday0
+          sudo ip -n qdfour address add 10.77.45.3/32 dev qday0
+          sudo ip -n qdfour link set lo up
+          sudo ip -n qdfour link set qday0 mtu 1360 up
+          sudo ip -n qdfour route add 10.77.45.0/29 dev qday0
+          inside(){ sudo ip netns exec qdfour "$@"; }
+          inside wg set qday0 private-key "$work/tunnel.key" peer "$peer" allowed-ips 10.77.45.0/29 endpoint "$endpoint" persistent-keepalive 10
+          inside curl -fsS --retry 4 --max-time 100 http://10.77.45.1:19977/fixture.tar.gz -o fixture.tar.gz
+          sudo chmod 644 fixture.tar.gz
+          printf '%s  fixture.tar.gz\n' "$digest" | sha256sum -c -
+          tar xzf fixture.tar.gz
+          echo '763d7f33ce03490b66d7a97083d5c150aff63d8a28730a9a8494faf7410f1226  agave-validator' | sha256sum -c -
+          ./agave-validator --version
+          inside env PATH="$work:/usr/sbin:/usr/bin:/bin" bash "$GITHUB_WORKSPACE/ops/hosts/nodes.sh" peer1 &
+          manager=$!
+          trap 'touch stop' EXIT
+          for i in {1..120}; do
+            kill -0 "$manager" || { tail -3 v1.log; exit 1; }
+            if inside curl -fs --max-time 2 http://10.77.45.3:18909/health >/dev/null; then break; fi
+            sleep 1
+          done
+          inside python3 "$GITHUB_WORKSPACE/ops/hosts/verify-peer.py"
+          touch stop
+          wait "$manager"
+      - if: always()
+        run: sudo ip netns delete qdfour || true
