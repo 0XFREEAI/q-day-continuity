@@ -37,6 +37,13 @@ The control completed in 21.516 seconds and the overlapping recovery in
 preserved extension bytes, 1,000,000 lamports, duplicate rejection and
 temporary account cleanup. The fixture uses local keys and local funds.
 
+A second fresh ledger finalized all 19,778 submissions. At the cutoff
+524 were still pending. Agave recorded 47,869 retry events in 211 of
+213 interior slots. Control and loaded recovery took 21.848 and 21.620
+seconds respectively. The two runs are insufficient for a latency SLA.
+The second run required an explicit TERM after data collection. The
+runner now sends TERM on exit, including failed control runs.
+
 Two clean local builds and a [separate hosted runner](https://github.com/0XFREEAI/q-day-continuity/actions/runs/51438657886)
 reproduced both ELF files. The SHA-256 values are
 

@@ -19,7 +19,7 @@ solana-test-validator --bind-address 127.0.0.1 --rpc-port 18899 --ledger measure
   --bpf-program HKNVMQ85RvZbXxZhKoCzrJ7oTJpEsndzrbQCsDX3bmuq "$4" \
   --bpf-program 8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn "$3" >startup.log 2>&1 &
 pid=$!
-trap 'kill -INT "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
 for i in {1..60}; do
   kill -0 "$pid"
   if solana -u http://127.0.0.1:18899 genesis-hash >genesis.txt 2>/dev/null; then break; fi
