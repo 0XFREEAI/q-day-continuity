@@ -6,6 +6,17 @@ function digest(...parts) {
   return h.digest();
 }
 
+export function vaultMessage(action, fields) {
+  if (!["lock","recover"].includes(action)) throw new TypeError("unknown vault action");
+  const {program,frame,domain,owner,cutoff,keyHash,state,destination}=fields;
+  for(const k of [program,frame,domain,owner,keyHash,state,destination])
+    if(!(k instanceof Uint8Array) || k.length!==32) throw new TypeError("expected 32 bytes");
+  if ((action==="lock") !== destination.every(x=>x===0)) throw new TypeError("invalid vault destination");
+  const slot=Buffer.alloc(8);
+  slot.writeBigUInt64LE(cutoff);
+  return digest("qday/vault/"+action+"/v4",program,frame,domain,owner,slot,keyHash,state,destination);
+}
+
 export function pqRecoveryMessage({program,frame,domain,owner,cutoff,keyHash,state,destination}) {
   for (const field of [program,frame,domain,owner,keyHash,state,destination]) {
     if (!(field instanceof Uint8Array) || field.length !== 32) throw new TypeError("expected 32 bytes");

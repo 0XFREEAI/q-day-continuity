@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pqChunks, pqRecoveryMessage, positionRoot } from "../src/index.js";
+import { pqChunks, pqRecoveryMessage, positionRoot, vaultMessage } from "../src/index.js";
+
+test("a vault lock signature cannot authorize a claim", () => {
+  const fields={cutoff:42n,destination:Buffer.alloc(32)};
+  for(const k of ["program","frame","domain","owner","keyHash","state"]) fields[k]=Buffer.alloc(32,1);
+  const claim={...fields,destination:Buffer.alloc(32,2)};
+  assert.throws(()=>vaultMessage("lock",claim));
+  assert.throws(()=>vaultMessage("recover",fields));
+  assert.throws(()=>vaultMessage("unknown",claim));
+  const signed=vaultMessage("recover",claim);
+  assert.notDeepEqual(signed,vaultMessage("lock",fields));
+  assert.notDeepEqual(signed,pqRecoveryMessage(claim));
+  for(const key of Object.keys(claim)) {
+    const changed=key==="cutoff"?43n:Buffer.alloc(32,3);
+    assert.notDeepEqual(signed,vaultMessage("recover",{...claim,[key]:changed}));
+  }
+});
 
 test("position commitments bind owner, order and account contents", () => {
   const program=Buffer.alloc(32,1);
@@ -21,7 +37,7 @@ test("proof chunks preserve key and signature in order", () => {
   assert.throws(()=>pqChunks(pk,sig.subarray(1)));
 });
 
-test("v2 message binds each field and preserves u64 slots", () => {
+test("v3 message binds each field and preserves u64 slots", () => {
   const input = {cutoff:2n**63n};
   const fields = ["program","frame","domain","owner","keyHash","state","destination"];
   for(const k of fields) input[k]=Buffer.alloc(32);

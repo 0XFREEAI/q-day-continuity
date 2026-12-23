@@ -15,6 +15,14 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
+### Lost-key vault on devnet
+
+The [v4 vault report](docs/vault-v4.md) includes finalized transactions
+and a read-only verifier. A user must lock assets before losing the wallet.
+Recovery then requires a separate ML-DSA-44 key and the new wallet signature.
+The old wallet is absent from the claim. The vault is experimental and
+has no early exit or fallback for a lost recovery key.
+
 ### Devnet v3
 
 See the [v3 test guide](docs/pq-v3.md) for ML-DSA-44 verification, balance

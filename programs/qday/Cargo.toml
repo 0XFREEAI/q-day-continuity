@@ -10,6 +10,7 @@ crate-type = ["cdylib", "lib"]
 
 [features]
 default = []
+vault-devnet = []
 local-classical = []
 no-entrypoint = []
 no-idl = []

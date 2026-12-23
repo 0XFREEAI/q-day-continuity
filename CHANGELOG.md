@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added pre-enrolled v4 token and SOL vaults with separate signed lock and recovery messages, plus a devnet receipt checker.
+
 - Breaking v3 binary message domain, prepared verifier cache, minimum balance checks, optional account data commitments and cooperative changes of token account ownership.
 
 - Added v2 on-chain ML-DSA-44 verification, staged uploads, live SOL and SPL snapshot checks, and validator measurements.

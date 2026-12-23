@@ -2,12 +2,149 @@ use anchor_lang::prelude::*;
 use solana_curve25519::edwards::{validate_edwards, PodEdwardsPoint};
 use solana_sha256_hasher::hashv;
 
+#[cfg(feature = "vault-devnet")]
+declare_id!("8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn");
+#[cfg(not(feature = "vault-devnet"))]
 declare_id!("HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj");
 const MAX_KEYS: usize = 16;
 
 #[program]
 pub mod qday {
     use super::*;
+
+    pub fn register_vault(
+        ctx: Context<RegisterVault>,
+        cutoff: u64,
+        key_hash: [u8; 32],
+        domain: [u8; 32],
+        deposit: u64,
+    ) -> Result<()> {
+        require!(cutoff > Clock::get()?.slot, Fault::InvalidCutoff);
+        require!(
+            key_hash != [0; 32] && domain != [0; 32],
+            Fault::InvalidKeySet
+        );
+        let a = ctx.accounts;
+        let owner = a.owner.key();
+        let mint = a.mint.try_borrow_data()?;
+        require!(
+            a.mint.owner == a.token.owner
+                && mint.len() == 82
+                && mint[45] == 1
+                && mint[46..50] == [0; 4],
+            Fault::InvalidAsset
+        );
+        let amount = vault_asset(&a.token, owner, a.mint.key())?;
+        require!(amount > 0, Fault::InvalidAsset);
+        let state = hashv(&[
+            b"qday/vault/assets/v4",
+            a.token.key().as_ref(),
+            a.token.owner.as_ref(),
+            a.mint.key().as_ref(),
+            &amount.to_le_bytes(),
+            &deposit.to_le_bytes(),
+        ])
+        .to_bytes();
+        a.frame.set_inner(PqFrame {
+            owner,
+            cutoff,
+            key_hash,
+            domain,
+            state,
+            destination: [0; 32],
+            recovered: 0,
+            floors: [deposit, amount, 0],
+            migrated: false,
+        });
+        Ok(())
+    }
+
+    pub fn lock_vault(ctx: Context<LockVault>) -> Result<()> {
+        let a = ctx.accounts;
+        let f = &mut a.frame;
+        require!(
+            f.floors[2] == 0 && f.recovered == 0,
+            Fault::AlreadyRecovered
+        );
+        require!(Clock::get()?.slot < f.cutoff, Fault::InvalidCutoff);
+        check_vault(f, &a.token, f.owner)?;
+        verify_vault(f, &a.upload, &a.cache, b"qday/vault/lock/v4", &[0; 32])?;
+        if f.floors[0] > 0 {
+            anchor_lang::system_program::transfer(
+                CpiContext::new(
+                    a.system_program.to_account_info(),
+                    anchor_lang::system_program::Transfer {
+                        from: a.owner.to_account_info(),
+                        to: f.to_account_info(),
+                    },
+                ),
+                f.floors[0],
+            )?;
+        }
+        change_owner(
+            &a.token,
+            a.owner.to_account_info(),
+            &a.token_program,
+            f.key(),
+            &[],
+        )?;
+        f.floors[2] = 1;
+        Ok(())
+    }
+
+    pub fn recover_vault(ctx: Context<RecoverVault>) -> Result<()> {
+        let a = ctx.accounts;
+        let f = &mut a.frame;
+        let slot = Clock::get()?.slot;
+        require!(f.recovered == 0, Fault::AlreadyRecovered);
+        require!(f.floors[2] == 1, Fault::VaultNotLocked);
+        require!(slot > f.cutoff, Fault::CutoffNotReached);
+        let dest = a.destination.key();
+        require!(
+            dest != f.owner && dest != f.key() && a.destination.data_is_empty(),
+            Fault::InvalidIdentity
+        );
+        check_vault(f, &a.token, f.key())?;
+        verify_vault(
+            f,
+            &a.upload,
+            &a.cache,
+            b"qday/vault/recover/v4",
+            &dest.to_bytes(),
+        )?;
+        let token_key = a.token.key();
+        let seeds: &[&[u8]] = &[
+            b"vault4",
+            f.owner.as_ref(),
+            token_key.as_ref(),
+            &[ctx.bumps.frame],
+        ];
+        change_owner(
+            &a.token,
+            f.to_account_info(),
+            &a.token_program,
+            dest,
+            &[seeds],
+        )?;
+        let reserve = Rent::get()?.minimum_balance(f.to_account_info().data_len());
+        let payout = f
+            .get_lamports()
+            .checked_sub(reserve)
+            .ok_or(Fault::InvalidAsset)?;
+        require!(payout >= f.floors[0], Fault::StateCommitmentMismatch);
+        f.sub_lamports(payout)?;
+        a.destination.add_lamports(payout)?;
+        f.destination = hashv(&[dest.as_ref()]).to_bytes();
+        f.recovered = slot;
+        f.migrated = true;
+        emit!(PqRecovered {
+            frame: f.key(),
+            state: f.state,
+            destination: f.destination,
+            slot
+        });
+        Ok(())
+    }
 
     pub fn enroll(
         ctx: Context<Enroll>,
@@ -352,6 +489,7 @@ pub enum Fault {
     VerifierUnavailable,
     InvalidChunk,
     InvalidAsset,
+    VaultNotLocked,
 }
 
 fn balances(owner: &SystemAccount, token: &UncheckedAccount) -> Result<[u64; 3]> {
@@ -426,6 +564,175 @@ fn snapshot(
 const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const TOKEN22: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const CACHE_SIZE: usize = 72 + 20544;
+
+fn vault_asset(token: &UncheckedAccount, owner: Pubkey, mint: Pubkey) -> Result<u64> {
+    let d = token.try_borrow_data()?;
+    require!(
+        (*token.owner == TOKEN || *token.owner == TOKEN22)
+            && d.len() == 165
+            && d[108] == 1
+            && d[..32] == mint.to_bytes()
+            && d[32..64] == owner.to_bytes()
+            && d[72..76] == [0; 4]
+            && d[109..113] == [0; 4]
+            && d[129..133] == [0; 4],
+        Fault::InvalidAsset
+    );
+    Ok(u64::from_le_bytes(d[64..72].try_into().unwrap()))
+}
+
+fn check_vault(f: &PqFrame, token: &UncheckedAccount, owner: Pubkey) -> Result<()> {
+    let mint = Pubkey::new_from_array(
+        token
+            .try_borrow_data()?
+            .get(..32)
+            .ok_or(Fault::InvalidAsset)?
+            .try_into()
+            .unwrap(),
+    );
+    require!(
+        vault_asset(token, owner, mint)? >= f.floors[1],
+        Fault::StateCommitmentMismatch
+    );
+    let state = hashv(&[
+        b"qday/vault/assets/v4",
+        token.key().as_ref(),
+        token.owner.as_ref(),
+        mint.as_ref(),
+        &f.floors[1].to_le_bytes(),
+        &f.floors[0].to_le_bytes(),
+    ])
+    .to_bytes();
+    require!(state == f.state, Fault::StateCommitmentMismatch);
+    Ok(())
+}
+
+fn verify_vault(
+    f: &Account<PqFrame>,
+    upload: &Upload,
+    cache: &UncheckedAccount,
+    action: &[u8],
+    dest: &[u8; 32],
+) -> Result<()> {
+    use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, Signature};
+    require!(upload.bytes.len() == 3732, Fault::InvalidChunk);
+    let (pk, sig) = upload.bytes.split_at(1312);
+    let buf = cache.try_borrow_data()?;
+    require!(
+        buf.len() == CACHE_SIZE
+            && &buf[..8] == b"QDAYKEY3"
+            && buf[8..40] == f.key_hash
+            && hashv(&[pk]).to_bytes() == f.key_hash,
+        Fault::UnknownRecoveryKey
+    );
+    let msg = hashv(&[
+        action,
+        ID.as_ref(),
+        f.key().as_ref(),
+        &f.domain,
+        f.owner.as_ref(),
+        &f.cutoff.to_le_bytes(),
+        &f.key_hash,
+        &f.state,
+        dest,
+    ]);
+    PreparedVerifyingKey::<false>::ref_from_bytes(&buf[72..])
+        .and_then(|k| k.verify(msg.as_ref(), Signature::ref_from_bytes(sig)?))
+        .map_err(|_| error!(Fault::InvalidRecoveryProof))
+}
+
+fn change_owner<'info>(
+    token: &UncheckedAccount<'info>,
+    authority: AccountInfo<'info>,
+    program: &UncheckedAccount<'info>,
+    dest: Pubkey,
+    seeds: &[&[&[u8]]],
+) -> Result<()> {
+    use anchor_lang::solana_program::{
+        instruction::{AccountMeta, Instruction},
+        program::invoke_signed,
+    };
+    let ix = Instruction {
+        program_id: program.key(),
+        accounts: vec![
+            AccountMeta::new(token.key(), false),
+            AccountMeta::new_readonly(*authority.key, true),
+        ],
+        data: [&[6u8, 2, 1][..], dest.as_ref()].concat(),
+    };
+    invoke_signed(
+        &ix,
+        &[
+            token.to_account_info(),
+            authority,
+            program.to_account_info(),
+        ],
+        seeds,
+    )?;
+    require!(
+        token.try_borrow_data()?[32..64] == dest.to_bytes(),
+        Fault::InvalidAsset
+    );
+    Ok(())
+}
+
+#[derive(Accounts)]
+pub struct RegisterVault<'info> {
+    #[account(init,payer=payer,space=8+PqFrame::INIT_SPACE,seeds=[b"vault4",owner.key().as_ref(),token.key().as_ref()],bump)]
+    pub frame: Account<'info, PqFrame>,
+    #[account(signer)]
+    pub owner: SystemAccount<'info>,
+    /// CHECK: verified by vault_asset.
+    pub token: UncheckedAccount<'info>,
+    /// CHECK: checked against the token mint and base mint layout.
+    pub mint: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct LockVault<'info> {
+    #[account(mut,has_one=owner,seeds=[b"vault4",owner.key().as_ref(),token.key().as_ref()],bump)]
+    pub frame: Account<'info, PqFrame>,
+    #[account(mut, signer)]
+    pub owner: SystemAccount<'info>,
+    /// CHECK: verified by check_vault.
+    #[account(mut,owner=token_program.key())]
+    pub token: UncheckedAccount<'info>,
+    /// CHECK: vault_asset restricts this to SPL.
+    #[account(executable)]
+    pub token_program: UncheckedAccount<'info>,
+    #[account(mut,close=relay,seeds=[b"proof",frame.key().as_ref(),relay.key().as_ref()],bump)]
+    pub upload: Account<'info, Upload>,
+    #[account(mut)]
+    pub relay: Signer<'info>,
+    /// CHECK: header and key hash checked in verify_vault.
+    #[account(owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RecoverVault<'info> {
+    #[account(mut,seeds=[b"vault4",frame.owner.as_ref(),token.key().as_ref()],bump)]
+    pub frame: Account<'info, PqFrame>,
+    #[account(mut, signer)]
+    pub destination: SystemAccount<'info>,
+    /// CHECK: verified by check_vault.
+    #[account(mut,owner=token_program.key())]
+    pub token: UncheckedAccount<'info>,
+    /// CHECK: vault_asset restricts this to SPL.
+    #[account(executable)]
+    pub token_program: UncheckedAccount<'info>,
+    #[account(mut,close=relay,seeds=[b"proof",frame.key().as_ref(),relay.key().as_ref()],bump)]
+    pub upload: Account<'info, Upload>,
+    #[account(mut)]
+    pub relay: Signer<'info>,
+    /// CHECK: header and key hash checked in verify_vault.
+    #[account(owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
+}
 
 #[account]
 #[derive(InitSpace)]
