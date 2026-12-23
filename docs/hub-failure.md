@@ -53,6 +53,39 @@ tests the pre-enrolled Token-2022 vault, including old-key loss,
 destination substitution, balance and extension preservation and replay
 rejection. It does not test a mainnet deployment.
 
+## Retry experiment
+
+The second complete trial (r4) increased the private generator's retry
+limit from 15 to 90. It used the same signed bytes for retransmission,
+with no change to the production client. Both trials used 900 scheduled
+batches of 18 unique fixture transactions. Results count unique signatures.
+
+| Measurement | r3 | r4 |
+|---|---:|---:|
+| Submission window | 90.001 s | 90.003 s |
+| Landed by the sampled end slot | 12,013 | 15,046 |
+| Landed later | 3,121 | 1,154 |
+| Unseen after expiry | 1,066 | 0 |
+| Fault onset to detection | 1.158 s | 1.151 s |
+| Route changes | 22 ms | 27 ms |
+| Fault onset to observed payout finality | 28.355 s | 22.772 s |
+| Restart request to reconciled state | 24.660 s | 24.970 s |
+| Recovery slot | 516 | 1054 |
+| Payout block cost | 96,083,297 | 99,388,182 |
+| Competing load signatures in payout block | 87 | 90 |
+
+Trial r4 finalized while the failed validator was at root 1018 and the
+survivors reached 1058. All four later reported root 1323. Standby packet
+counters rose on all three links while active ingress counters were flat.
+All six directed paths stayed on standby after rejoin. Agave reported a
+standstill from slot 1018 to 1020. These samples do not establish continuous
+180 finalized TPS, causal improvement from retries, or a production retry
+recommendation. Detection starts at fault injection. Route timing covers
+the route changes after detection. Payout timing includes the recovery cutoff and client checks.
+
+Private genesis `8nWaUD8MVeKg4o4nfXLDtuVmBdKks39zYSaS8X38mkXD`.
+Trial r4 payout `4ANMQFmHMXGsn64bPVHdsQ28dbbRrgW1UWoZpTHRR1EhEd8GacScXBXs3eCNQQ6HpXtSBpMsyb4z2kB6xUTPHWjE`.
+
 ## Reproduce on disposable machines
 
 Use the pinned dependencies, fixture hashes and offline genesis instructions
