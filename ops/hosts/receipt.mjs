@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import {readFileSync,writeFileSync} from "node:fs";
+import {guard,nodes,program,Transaction,localRequire,sha} from "./lab.mjs";
+
+const read=name=>JSON.parse(readFileSync(name+".json","utf8"));
+const r=read("recovery"), t=read("traffic"), ids=new Set(read("traffic-ids"));
+assert.equal(ids.size,t.count);
+assert.deepEqual(await guard(),{genesis:r.genesis,identities:r.identities});
+assert.equal(t.genesis,r.genesis);
+const slot=r.recoverySlot;
+const {blockhash,signatures}=await nodes[0].getBlockSignatures(slot,"finalized");
+assert.ok(r.views.every(v=>v.block===blockhash));
+assert.ok(signatures.includes(r.recover_vault.sig));
+const loads=signatures.filter(sig=>ids.has(sig));
+assert.equal(loads.length,t.slots[slot]||0);
+const result=await nodes[0].getTransaction(r.recover_vault.sig,{commitment:"finalized",maxSupportedTransactionVersion:0});
+assert.equal(result.slot,slot);
+assert.equal(result.meta.err,null);
+assert.equal(result.version,"legacy");
+const tx=Transaction.populate(result.transaction.message,result.transaction.signatures);
+assert.ok(tx.verifySignatures());
+assert.equal(localRequire("bs58").encode(tx.signature),r.recover_vault.sig);
+const ix=tx.instructions.filter(i=>i.programId.equals(program));
+assert.equal(ix.length,1);
+assert.equal(ix[0].data.subarray(0,8).toString("hex"),sha("global:recover_vault").slice(0,16));
+assert.deepEqual(ix[0].keys.map(k=>String(k.pubkey)),r.recover_vault.keys);
+assert.equal(tx.signatures.length,2);
+assert.ok(!tx.compileMessage().accountKeys.some(k=>String(k)===r.lock_vault.keys[1]));
+writeFileSync("receipt.json",JSON.stringify({slot,blockhash,signatures,loads,
+  units:result.meta.computeUnitsConsumed,signedPayout:tx.serialize().toString("base64")},null,2));

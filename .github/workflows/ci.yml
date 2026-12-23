@@ -51,6 +51,10 @@ jobs:
           bash -n ../ops/multi-start.sh
           bash -n ../ops/multi-run.sh
           python3 -m py_compile ../ops/multi-report.py
+          for f in ../ops/hosts/*.mjs; do node --check "$f"; done
+          for f in ../ops/hosts/*.sh; do bash -n "$f"; done
+          python3 -m py_compile ../ops/hosts/*.py
+          python3 ../ops/hosts/check.py
           node --check ../ops/pressure.mjs
           node --check ../ops/region.mjs
           node --check ../ops/validator-load.mjs

@@ -44,9 +44,11 @@ and 48-hour delay have not been approved or provisioned.
 
 The [private validator run](private-cluster.md) exercised scheduler
 contention during Token-2022 recovery. The [four-validator drill](multi-validator.md)
-tests synthetic traffic and RPC failover. [Local escalation](local-escalation.md)
-is available for account monitoring. Cross-host faults, independent production
-builds, external paging and production-specific recovery targets remain open.
+tests synthetic traffic and RPC failover. The [two-host Agave drill](two-host.md)
+verified actual vault recovery through the remote validator after stopping
+one of four voting processes. [Local escalation](local-escalation.md)
+recorded both outages. Loss of an entire host, independent production builds,
+external paging and production-specific recovery targets remain open.
 
 ## Evidence required for release
 
