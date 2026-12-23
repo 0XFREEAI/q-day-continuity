@@ -173,7 +173,7 @@ pub mod qday {
         let mint = a.mint.try_borrow_data()?;
         require!(
             a.mint.owner == a.token.owner
-                && mint.len() == 82
+                && supported_layout(a.mint.owner, &mint, true)
                 && mint[45] == 1
                 && mint[46..50] == [0; 4],
             Fault::InvalidAsset
@@ -654,7 +654,7 @@ pub enum Fault {
 fn balances(owner: &SystemAccount, token: &UncheckedAccount) -> Result<[u64; 3]> {
     let data = token.try_borrow_data()?;
     require!(
-        (*token.owner == TOKEN || *token.owner == TOKEN22) && data.len() == 165,
+        supported_layout(token.owner, &data, false),
         Fault::InvalidAsset
     );
     Ok([
@@ -697,7 +697,7 @@ fn snapshot(
     let data = token.try_borrow_data()?;
     require!(
         owner.data_is_empty()
-            && data.len() == 165
+            && supported_layout(token.owner, &data, false)
             && data[108] == 1
             && data[72..76] == [0; 4]
             && data[109..113] == [0; 4]
@@ -724,11 +724,49 @@ const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const TOKEN22: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const CACHE_SIZE: usize = 72 + 20544;
 
+// SetAuthority preserves the balance and does not invoke token transfers.
+// Opt in only to reviewed TLV layouts. Fail closed on future extensions.
+fn supported_layout(program: &Pubkey, data: &[u8], mint: bool) -> bool {
+    let base = if mint { 82 } else { 165 };
+    if data.len() == base {
+        return *program == TOKEN || *program == TOKEN22;
+    }
+    if *program != TOKEN22
+        || data.len() < 170
+        || data[165] != if mint { 1 } else { 2 }
+        || data[base..165].iter().any(|x| *x != 0)
+    {
+        return false;
+    }
+    let mut rest = &data[166..];
+    let mut seen = 0u32;
+    while !rest.is_empty() {
+        if rest.len() < 4 {
+            return false;
+        }
+        let tag = u16::from_le_bytes([rest[0], rest[1]]);
+        let len = u16::from_le_bytes([rest[2], rest[3]]) as usize;
+        if !matches!(
+            (mint, tag, len),
+            (true, 18, 64) | (true, 1, 108) | (false, 2, 8) | (false, 8, 1)
+        ) || rest.len() < 4 + len
+            || seen & (1 << tag) != 0
+        {
+            return false;
+        }
+        if tag == 8 && rest[4] > 1 {
+            return false;
+        }
+        seen |= 1 << tag;
+        rest = &rest[4 + len..];
+    }
+    true
+}
+
 fn vault_asset(token: &UncheckedAccount, owner: Pubkey, mint: Pubkey) -> Result<u64> {
     let d = token.try_borrow_data()?;
     require!(
-        (*token.owner == TOKEN || *token.owner == TOKEN22)
-            && d.len() == 165
+        supported_layout(token.owner, &d, false)
             && d[108] == 1
             && d[..32] == mint.to_bytes()
             && d[32..64] == owner.to_bytes()
@@ -1071,4 +1109,38 @@ pub struct Migrate<'info> {
     /// CHECK: balances permits only the two SPL program IDs.
     #[account(executable)]
     pub token_program: UncheckedAccount<'info>,
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    #[test]
+    fn extension_allowlist() {
+        let mut mint = vec![0; 166];
+        mint[165] = 1;
+        mint.extend([18, 0, 64, 0]);
+        mint.extend([0; 64]);
+        mint.extend([1, 0, 108, 0]);
+        mint.extend([0; 108]);
+        assert!(supported_layout(&TOKEN22, &mint, true));
+        assert!(!supported_layout(&TOKEN, &mint, true));
+        assert!(!supported_layout(&TOKEN22, &mint, false));
+        mint[90] = 1;
+        assert!(!supported_layout(&TOKEN22, &mint, true));
+        let mut account = vec![0; 166];
+        account[165] = 2;
+        account.extend([2, 0, 8, 0]);
+        account.extend([0; 8]);
+        account.extend([8, 0, 1, 0, 1]);
+        assert!(supported_layout(&TOKEN22, &account, false));
+        assert!(!supported_layout(&TOKEN22, &account[..182], false));
+        for suffix in [&[7, 0, 0, 0][..], &[8, 0, 1, 0, 0], &[255, 255, 0, 0], &[1]] {
+            let mut modified = account.clone();
+            modified.extend(suffix);
+            assert!(!supported_layout(&TOKEN22, &modified, false));
+        }
+        account[182] = 2;
+        assert!(!supported_layout(&TOKEN22, &account, false));
+    }
 }

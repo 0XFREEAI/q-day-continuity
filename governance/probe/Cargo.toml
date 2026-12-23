@@ -1,0 +1,14 @@
+[workspace]
+
+[package]
+name = "qday_probe"
+version = "0.1.0"
+authors = ["0xFree"]
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+revision-two = []

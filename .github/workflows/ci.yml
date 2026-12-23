@@ -25,3 +25,6 @@ jobs:
       - run: node --check validator/pq.mjs
       - run: node --check validator/verify-policy.mjs
       - run: node --check validator/verify-vault.mjs
+      - run: node --check validator/verify-governance.mjs
+      - run: node --check governance/drill.mjs
+      - run: cargo fmt --manifest-path governance/probe/Cargo.toml -- --check

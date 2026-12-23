@@ -3,6 +3,9 @@ coverage/
 .env
 .DS_Store
 /target/
+**/target/
+**/node_modules/
+*.so
 /.anchor/
 /test-ledger/
 *-keypair.json

@@ -15,6 +15,13 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
+### Devnet integrations
+
+The [integration report](docs/devnet-integrations.md) covers a Squads
+upgrade drill, Token-2022 extension recovery, Orca position NFT recovery
+and read-only Raydium CLMM commitments. The live test vault remains under
+its original devnet upgrade authority.
+
 ### Recovery policy on devnet
 
 New vaults can enroll three ML-DSA-44 guardians before locking. The

@@ -36,6 +36,10 @@ export function createIdentity(input: { namespace?: string; identity: string; sc
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
 export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
 export const PROTOCOL_VERSION: 1;
+export function readDevnetPositions(rpc: {getGenesisHash(): Promise<string>; getMultipleAccountsInfo: Function; getMultipleAccountsInfoAndContext: Function}, PublicKey: Function, addresses: string[]): Promise<{
+  slot: number; root: Uint8Array;
+  positions: Array<{protocol: "Orca" | "Raydium"; address: string; mint: string; pool: string; lower: number; upper: number; liquidity: bigint}>;
+}>;
 export function decodePolicy(bytes: Uint8Array): {
   guardians: Uint8Array[]; delay: bigint; votes: Uint8Array[]; proposed: Uint8Array;
   ready: bigint; counters: bigint[]; exitVotes: boolean[]; exit: boolean;

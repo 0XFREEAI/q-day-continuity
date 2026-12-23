@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a separate Squads upgrade probe, Token-2022 extension checks,
+  Orca and Raydium position readers and an Orca NFT recovery fixture.
+
 - Added pre-lock guardian enrollment, two-phase ML-DSA recovery key rotation, delayed two-of-three fallback, veto, and jointly authorized emergency exit on devnet.
 
 - Added pre-enrolled v4 token and SOL vaults with separate signed lock and recovery messages, plus a devnet receipt checker.

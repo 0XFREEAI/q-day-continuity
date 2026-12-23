@@ -15,4 +15,5 @@ export {
 } from "./protocol.js";
 export { buildFreezeFramePlan, buildRecoveryPlan } from "./solana.js";
 export { mlDsaMessage, mlDsaVerifier } from "./mldsa.js";
+export { readDevnetPositions } from "./positions.js";
 export { pqChunks, pqRecoveryMessage, positionRoot, vaultMessage, policyMessage, decodePolicy } from "./pq.js";

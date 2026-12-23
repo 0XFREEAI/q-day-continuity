@@ -1,0 +1,40 @@
+// Fixed-format read-only attestation for the disposable Squads v4 fixture.
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {Connection,PublicKey} from "@solana/web3.js";
+const rpc=new Connection("https://api.devnet.solana.com","finalized");
+const squads=new PublicKey("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf");
+const multi=new PublicKey("2vSNSeUiRi43bXtrAcB4twWsD5AeGqfHzktbdXrLQTkX");
+const program=new PublicKey("EbaUuGRB7esoDxFWj1FWAzeue68izXCTxywJrDMSc4oC");
+const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
+const pda=(...seeds)=>PublicKey.findProgramAddressSync([Buffer.from("multisig"),multi.toBuffer(),...seeds],squads)[0];
+const vault=pda(Buffer.from("vault"),Buffer.of(0));
+const proposal=pda(Buffer.from("transaction"),Buffer.of(1,0,0,0,0,0,0,0),Buffer.from("proposal"));
+const [data]=PublicKey.findProgramAddressSync([program.toBuffer()],loader);
+const [config,vote,code,probe]=await rpc.getMultipleAccountsInfo([multi,proposal,data,program]);
+assert.ok(config.owner.equals(squads)&&vote.owner.equals(squads));
+assert.ok(probe.executable&&probe.owner.equals(loader)&&code.owner.equals(loader));
+assert.deepEqual(probe.data.subarray(4),data.toBuffer());
+const c=config.data,v=vote.data;
+assert.deepEqual(c.subarray(40,72),Buffer.alloc(32));
+assert.equal(c.readUInt16LE(72),2);
+assert.equal(c.readUInt32LE(74),20);
+assert.equal(c[94],0);
+assert.equal(c.readUInt32LE(96),3);
+const members=new Set([0,1,2].map(i=>{
+  assert.equal(c[132+i*33],7);
+  return c.subarray(100+i*33,132+i*33).toString("hex");
+}));
+assert.equal(members.size,3);
+assert.deepEqual(v.subarray(8,40),multi.toBuffer());
+assert.equal(v.readBigUInt64LE(40),1n);
+assert.equal(v[48],5); // Executed
+assert.equal(v.readUInt32LE(58),2);
+const approvals=new Set([v.subarray(62,94).toString("hex"),v.subarray(94,126).toString("hex")]);
+assert.equal(approvals.size,2);
+for(const key of approvals) assert.ok(members.has(key));
+assert.equal(code.data[12],1);
+assert.deepEqual(code.data.subarray(13,45),vault.toBuffer());
+const digest=createHash("sha256").update(code.data.subarray(45)).digest("hex");
+assert.equal(digest,"edebf5009d18087afbc02275312147a5198c9032d69cb992bf35ae348ff78822");
+console.log({vault:vault.toBase58(),proposal:proposal.toBase58(),approvals:approvals.size,delaySeconds:20,digest});

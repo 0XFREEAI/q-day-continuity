@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 
 const rpc = new Connection("https://api.devnet.solana.com","finalized");
 const program = new PublicKey("8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn");
-const [lockId,recoveryId] = process.argv.slice(2);
+const [lockId,recoveryId,fixture] = process.argv.slice(2);
+const expectedAmount=fixture==="orca"?"1":"100";
 const hash = data => createHash("sha256").update(data).digest();
 async function read(id,name) {
   const tx=await rpc.getTransaction(id,{commitment:"finalized",maxSupportedTransactionVersion:0});
@@ -33,8 +34,8 @@ const after=meta.postTokenBalances.find(b=>b.accountIndex===tokenIndex);
 assert.equal(before.owner,frame.toBase58());
 assert.equal(after.owner,destination.toBase58());
 assert.equal(before.mint,after.mint);
-assert.equal(before.uiTokenAmount.amount,"100");
-assert.equal(after.uiTokenAmount.amount,"100");
+assert.equal(before.uiTokenAmount.amount,expectedAmount);
+assert.equal(after.uiTokenAmount.amount,expectedAmount);
 assert.equal(meta.postBalances[destIndex]-meta.preBalances[destIndex],1000000);
 assert.equal(meta.preBalances[vaultIndex]-meta.postBalances[vaultIndex],1000000);
 console.log({slot:claim.tx.slot,old:old.toBase58(),destination:destination.toBase58(),
