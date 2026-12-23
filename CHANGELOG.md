@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 — 2026-12-23
+
+- Added stable qID derivation.
+- Added deterministic state commitments.
+- Added slot-anchored Freeze-Frame recovery model.
+- Added state-preservation commitment checks.
+- Added public type declarations, protocol documentation, security policy, CI, and contribution guidelines.
