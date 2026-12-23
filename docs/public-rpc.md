@@ -34,6 +34,14 @@ The 92-second `--overlap` regression locally withheld both routes together
 for 50 seconds. All 4225 demands completed with a 6.357-second maximum
 gap, two switches and no pending requests.
 
+The corrected 302.978-second run on the proposal 3 deployment served
+13885 of 13885 local demands through 90 upstream calls. It completed
+87 snapshot cycles and 17 route switches, with no dropped or pending
+requests, zero failed reads and a maximum gap of 5.742 seconds. The
+public providers saw 50, 9 and 31 calls respectively in endpoint order.
+The final sample was slot 536346048. The queue models demand using
+counters, not thousands of individual network clients.
+
 ## Regional continuity
 
 The primary observed slot 536342027 through an OnFinality endpoint
@@ -90,6 +98,34 @@ count the remaining standby funds or their prepared caches as recoverable.
 The harness now checks the original sponsor and standby roles separately
 and requires the operator to retain an empty devnet-only standby keypair.
 Fixture wallet and ML-DSA keys are still disposable.
+
+A third disposable fixture encountered HTTP 429 while fetching a
+blockhash, before signing. Its retained relay allowed [return of 89957432
+lamports](https://explorer.solana.com/tx/2vTycxgVEC6sYfieEfJW5DedpyYZ16BSszh3dbRb7Q9APksMoBVdHtwSTj5EAgw2tMrHccNgULaSghuXAjjqv6Ws?cluster=devnet)
+including cache and upload rent. This fixture's 0.001 devnet SOL and
+100 test units also remain locked. The updated client falls back before
+signing on transport errors and fails closed on a different genesis.
+Across all three failed runs, there are three unrecovered frames, two
+unavailable standbys and no user assets involved.
+
+## Final combined run
+
+The [proposal 3 recovery](https://explorer.solana.com/tx/5JJ42xrdCyb8DzfGY1LfAe6SCcTWxrXn6vMKsRtKDrjGpTcduf495dB2aqxqLGKE4Fap5P3LeRgWuvDZQemrxV1r?cluster=devnet)
+used the retained standby after a 1600-byte interruption and local
+429/503 injection. The guardian quorum formed at 536345951. The candidate
+became eligible at 536346091. OnFinality submitted the transaction and
+the primary verified its message at finalized slot 536346293. Only the
+standby and replacement wallet signed. The new owner controlled 100 raw
+Token-2022 units and received 1000000 lamports. The test released the
+cache, returned remaining standby funds and closed the partial upload.
+
+Verify with the following commands after installing validator dependencies.
+
+```sh
+node validator/verify-governance.mjs --wire
+node validator/verify-policy.mjs 9cmdS7mgpZNs5b9VTNSJMvXQTepatsfR74AsaqUZGxzG 2iEt5kWW9KEA8CCQdv1cdMRHYJozTJDCTUjQ1bsAGY77VX2rjpseA86nGE8q1Xik3QNG2oUk9P3wDpbinYgPiVje 5BBjLCdAEGqcFBR5ogGXAP6tXrpuJUBJmzGRxRxqoTLvLZKHds6p6zGJCwdyY532WCJfmeMKQ5exU9epkjHAWhZJ 2QHoQ7AhvqAxWFEfr2mE6kueK9ADs2BX2834phTBX276BX8aKnDfrJfvcNc1reiHfBNLzCCpkDWAfLDnLuEebprK 3d3QsntAgbPVNvBzmMx1WM3qswz2mBEivUdGij2ypF452vgTLKeN525B5YbmgrR34ZyY1vDztJoVviGW5xcwXy7V 2p5rKDxUPDh5pZ1hrH3dv4CmDF55GE3hQm52C4TrjJbpBiZbcaPoVFaqchSYvCV5N2Gv5afpqbPGdDxwSM8sBYYR
+node validator/verify-vault.mjs hxCEykbckBC4h1hTaPgDgeZ5nb3EuGZLcxv9Z7RWgRTuu12v6ABZLqbDky9ruukSsekoaa8Z8Y7yBkFwaYCa7HY 5JJ42xrdCyb8DzfGY1LfAe6SCcTWxrXn6vMKsRtKDrjGpTcduf495dB2aqxqLGKE4Fap5P3LeRgWuvDZQemrxV1r
+```
 
 ## Limits
 
