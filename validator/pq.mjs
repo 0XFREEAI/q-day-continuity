@@ -7,6 +7,9 @@ import { Connection, PublicKey, Keypair, SystemProgram, Transaction, Transaction
 import { pqChunks, pqRecoveryMessage, vaultMessage, policyMessage } from "../src/pq.js";
 
 const devnet=process.argv.includes("--devnet");
+const restored=process.argv.includes("--restored");
+if(restored) assert.ok(devnet&&process.argv.includes("--extended")&&
+  !["--policy","--exit","--disaster"].some(x=>process.argv.includes(x)));
 const failover=process.argv.includes("--failover");
 if(failover) assert.ok(devnet&&process.argv.includes("--extended"));
 const disaster=process.argv.includes("--disaster");
@@ -190,7 +193,7 @@ if(funded){
   assert.equal(snapshot.positions[0].liquidity,0n);
 }else await adjust(100);
 const extensions=extended?(await info(token)).data.subarray(165):null;
-const {publicKey,privateKey}=generateKeyPairSync("ml-dsa-44");
+const {publicKey,privateKey}=restored?(await import("./restore.mjs")).restore():generateKeyPairSync("ml-dsa-44");
 const pk=publicKey.export({format:"der",type:"spki"}).subarray(-1312);
 const keyHash=hash(pk), domain=hash(await rpc.getGenesisHash());
 const frame=vault?pda("vault4",owner,token):pda("pq",owner);
@@ -342,6 +345,13 @@ if(vault) {
     await rpc.confirmTransaction(await rpc.requestAirdrop(payer,1e9),"confirmed");
   }
   if(!policyMode){
+    if(restored){
+      const recovered=(await import("./restore.mjs")).restore();
+      const restoredPk=recovered.publicKey.export({format:"der",type:"spki"}).subarray(-1312);
+      assert.deepEqual(hash(restoredPk),keyHash);
+      current={privateKey:recovered.privateKey,pk:restoredPk,id:keyHash};
+      console.log("Reopened recovery fingerprint",keyHash.toString("hex"));
+    }
     await stage("recover",next.publicKey.toBuffer());
     if(!devnet) await send("prepare",[...accounts(),meta(cache.publicKey,true,true)]);
   }
