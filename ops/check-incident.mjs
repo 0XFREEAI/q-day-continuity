@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import {mkdtempSync,readdirSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {receive,watchdog} from "./incident.mjs";
+const dir=mkdtempSync(join(tmpdir(),"qday-alert-"));
+const run=(signal,now)=>receive(dir,"test",signal,now,5000);
+assert.equal(run("healthy",0).active,null);
+const id=run("unavailable",1).active.id;
+assert.equal(run("unavailable",5000).active.level,1);
+assert.equal(run("unavailable",5001).active.level,2);
+assert.equal(run("unavailable",6000).active.id,id);
+assert.equal(run("healthy",7000).active,null);
+assert.equal(run("healthy",8000).active,null);
+assert.equal(run("drift",9000).active.level,2);
+assert.equal(run("healthy",10000).active,null);
+assert.throws(()=>run("healthy",1));
+assert.throws(()=>receive(dir,"../bad","healthy"));
+const files=readdirSync(join(dir,"test"));
+for(const type of ["open","escalate","resolve"])
+  assert.equal(files.filter(f=>f.endsWith("-"+type+".json")).length,2);
+assert.equal(watchdog(dir,1000).active.level,1);
+assert.equal(watchdog(dir,61000).active.level,2);
+receive(dir,"accounts","healthy",62000);
+assert.equal(watchdog(dir,63000).active,null);
+assert.equal(watchdog(dir,242000).active.level,1);
+console.log("Local incident, deduplication, escalation, recovery and watchdog passed");
