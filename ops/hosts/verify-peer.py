@@ -1,5 +1,6 @@
 """Verify the payout from the CI validator's own finalized history."""
 import json
+import hashlib
 import time
 import urllib.request
 
@@ -34,6 +35,17 @@ assert "8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn" in keys
 i = keys.index(report["recover_vault"]["keys"][1])
 assert i < tx["transaction"]["message"]["header"]["numRequiredSignatures"]
 assert tx["meta"]["postBalances"][i]-tx["meta"]["preBalances"][i] == 1000000
-assert any("Instruction: RecoverVault" in s for s in tx["meta"]["logMessages"])
+# History can omit program logs. Check the actual Anchor instruction.
+program = keys.index("8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn")
+ix, = [item for item in tx["transaction"]["message"]["instructions"]
+       if item["programIdIndex"] == program]
+assert [keys[k] for k in ix["accounts"]] == report["recover_vault"]["keys"]
+alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+value = int.from_bytes(hashlib.sha256(b"global:recover_vault").digest()[:8], "big")
+encoded = ""
+while value:
+    value, digit = divmod(value,58)
+    encoded = alphabet[digit]+encoded
+assert ix["data"] == encoded and tx["transaction"]["signatures"][0] == sig
 assert len(report["views"]) == 4
 print("Verified private payout at slot",tx["slot"],sig)

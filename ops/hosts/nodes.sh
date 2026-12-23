@@ -10,6 +10,7 @@ interfaces=2
 faucet=127.0.0.1
 case "$1" in
   active) indexes=(2); host=10.77.45.4; interfaces=5; faucet=10.77.45.1;;
+  single) indexes=(0);;
   hub) indexes=(0); interfaces=4;;
   peer1) indexes=(1); host=10.77.45.3; faucet=10.77.45.1;;
   peer2) indexes=(2); host=10.77.45.4; faucet=10.77.45.1;;
@@ -27,7 +28,7 @@ finish(){
   wait || true
 }
 trap finish EXIT
-if [[ $1 == primary || $1 == hub ]]; then
+if [[ $1 == primary || $1 == hub || $1 == single ]]; then
   solana-faucet --keypair faucet.json > faucet.log 2>&1 &
   jobs[faucet]=$!
 fi

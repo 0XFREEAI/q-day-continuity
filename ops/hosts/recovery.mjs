@@ -31,12 +31,13 @@ if(hub) assert.ok(host&&readEvent("watch.ready").genesis===report.genesis);
 const backup=host?1:3;
 const alert=state=>receive("inbox",host&&!hub?"host-3":"validator-2",state,Date.now(),8000);
 let target=2,failed,timer;
+let pending;
 async function cut(){
   assert.equal(target,2);
   assert.ok(report.lock_vault);
   report.before=await nodes[2].getSlot();
   if(hub){
-    report.fault="active-hub";
+    report.fault=process.env.LAB_FOUR_HOST==="1"?"laptop-isolation":"active-hub";
     report.requested=Date.now();
     signal("proof.ready");
     await until(()=>existsSync("standby.json"),15000);
@@ -66,6 +67,14 @@ const relay=http.createServer(async(req,res)=>{
     let body="";
     for await(const chunk of req) body+=chunk;
     const msg=JSON.parse(body),node=target;
+    // The websocket may observe confirmation ahead of the remote simulation bank.
+    if(process.env.LAB_FOUR_HOST==="1" && pending &&
+       ["sendTransaction","simulateTransaction","getAccountInfo","getLatestBlockhash"].includes(msg.method)){
+      const previous=pending;
+      await until(async()=>["confirmed","finalized"].includes(
+        (await nodes[node].getSignatureStatus(previous)).value?.confirmationStatus),15000);
+      if(pending===previous) pending=undefined;
+    }
     if(msg.method==="sendTransaction"&&node===3&&report.substitutionRejected&&!report.recover_vault&&
       process.env.LAB_CADENCE==="dense"&&!existsSync("payout.ready")) signal("payout.ready");
     const reply=await fetch(endpoints[node],{method:"POST",headers:{"content-type":"application/json"},body,signal:AbortSignal.timeout(12000)});
@@ -74,6 +83,7 @@ const relay=http.createServer(async(req,res)=>{
       const tx=Transaction.from(Buffer.from(msg.params[0],"base64"));
       const ix=tx.instructions.find(i=>i.programId.equals(program));
       const result=JSON.parse(data);
+      if(result.result) pending=result.result;
       for(const name of ["lock_vault","recover_vault"]){
         if(!ix||ix.data.subarray(0,8).toString("hex")!==sha("global:"+name).slice(0,16)) continue;
         if(result.result){

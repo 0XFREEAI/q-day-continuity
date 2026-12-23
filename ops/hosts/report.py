@@ -18,7 +18,7 @@ def summarize(traffic, recovery, lines):
     slot = r["recoverySlot"]
     check(t["startSlot"] <= r["lockSlot"] <= r["before"] < slot
           <= r["paidSlot"] <= t["endSlot"], "outside traffic or outage")
-    hub = r.get("fault") == "active-hub"
+    hub = r.get("fault") in ("active-hub","laptop-isolation")
     host = r.get("fault") == "secondary-vm" or hub
     if host:
         check(t["cadence"] == "steady" and t["batchSize"] == 18 and len(t["starts"]) == 900
@@ -113,6 +113,16 @@ if __name__ == "__main__":
     def read(name):
         return json.loads(Path(name + ".json").read_text())
     traffic, recovery = read("traffic"), read("recovery")
+    if recovery.get("fault") == "laptop-isolation":
+        event, proof, restored = read("standby"), read("offline"), read("restore")
+        ids = recovery["identities"]
+        roots = dict(proof["roots"])
+        check(event["genesis"] == restored["genesis"] == recovery["genesis"]
+              and event["detected"] == recovery["down"] and restored["restart"] == recovery["restart"]
+              and len(event["misses"]) == 3 and proof["slot"] == recovery["recoverySlot"]
+              and proof["error"] is None and recovery["finalizedOffline"] <= proof["time"] < recovery["restart"]
+              and roots[ids[2]] < proof["slot"] < min(roots[ids[i]] for i in (0,1,3)),
+              "missing three-voter payout evidence")
     if recovery.get("fault") == "active-hub":
         event, proof, fault = read("online"), read("offline"), read("injection")
         verify_hub(recovery, event, proof, fault)

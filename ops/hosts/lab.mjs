@@ -16,7 +16,7 @@ export const nodes=endpoints.map(url=>new Connection(url,{commitment:"confirmed"
   disableRetryOnRateLimit:true,fetch:(u,o)=>fetch(u,{...o,signal:AbortSignal.timeout(7000)})}));
 export function isolation(){
   const ifaces=networkInterfaces();
-  assert.deepEqual(Object.keys(ifaces).sort(),routed?["lo","qday0","qday1","qday2"]:["lo","qday0"]);
+  assert.deepEqual(Object.keys(ifaces).sort(),routed&&process.env.LAB_FOUR_HOST!=="1"?["lo","qday0","qday1","qday2"]:["lo","qday0"]);
   assert.ok(ifaces.qday0.some(n=>n.address===hosts[0]));
   assert.equal(execFileSync("ip",["route","show","default"],{encoding:"utf8"}).trim(),"");
   const genesis=process.env.PRIVATE_GENESIS;
