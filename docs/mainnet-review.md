@@ -43,8 +43,10 @@ and 48-hour delay have not been approved or provisioned.
   or backed up by this program.
 
 The [private validator run](private-cluster.md) exercised scheduler
-contention during Token-2022 recovery. Multi-validator behavior,
-independent builds and production-specific recovery targets remain open.
+contention during Token-2022 recovery. The [four-validator drill](multi-validator.md)
+tests synthetic traffic and RPC failover. [Local escalation](local-escalation.md)
+is available for account monitoring. Cross-host faults, independent production
+builds, external paging and production-specific recovery targets remain open.
 
 ## Evidence required for release
 

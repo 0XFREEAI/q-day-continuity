@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {mkdtempSync,readdirSync} from "node:fs";
+import {mkdtempSync,readdirSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {receive,watchdog} from "./incident.mjs";
@@ -9,8 +9,11 @@ assert.equal(run("healthy",0).active,null);
 const id=run("unavailable",1).active.id;
 assert.equal(run("unavailable",5000).active.level,1);
 assert.equal(run("unavailable",5001).active.level,2);
+const metrics=()=>readFileSync(join(dir,"test.prom"),"utf8");
+assert.ok(metrics().includes('qday_incident_level{service="test"} 2\n'));
 assert.equal(run("unavailable",6000).active.id,id);
 assert.equal(run("healthy",7000).active,null);
+assert.ok(metrics().includes('qday_incident_level{service="test"} 0\n'));
 assert.equal(run("healthy",8000).active,null);
 assert.equal(run("drift",9000).active.level,2);
 assert.equal(run("healthy",10000).active,null);

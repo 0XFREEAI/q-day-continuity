@@ -48,6 +48,16 @@ export function receive(root,service,signal,now=Date.now(),delay=300000){
     }
   }
   save(file,state);
+  // Node exporter textfile collector. Keep labels bounded and free of endpoints.
+  const temp=join(root,service+"."+randomUUID()+".tmp");
+  const label='{service="'+service+'"}';
+  writeFileSync(temp,[
+    "qday_monitor_last_check_seconds"+label+" "+Math.floor(now/1000),
+    "qday_incident_level"+label+" "+(state.active?.level??0),
+    "qday_incident_opened_seconds"+label+" "+Math.floor((state.active?.opened??0)/1000),
+    ""
+  ].join("\n"),{flag:"wx",mode:0o600,flush:true});
+  renameSync(temp,join(root,service+".prom"));
   return state;
 }
 export async function check(root,file,pin){

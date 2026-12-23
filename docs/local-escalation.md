@@ -31,6 +31,18 @@ opens a separate incident when the last check is missing or at least
 180 seconds old. It escalates after a further 60 seconds. Local supervision
 cannot detect loss of the entire host from outside it.
 
+Each poll also atomically replaces a local `.prom` textfile at the inbox
+root. A textfile collector with read access can observe incident level
+(0, 1 or 2), incident start time and last check time in Unix seconds.
+Only the service name appears in metric labels. Flag stale or absent
+metrics independently. This does not start a network listener.
+
+```promql
+qday_incident_level{service="accounts"} > 0
+time() - qday_monitor_last_check_seconds{service="accounts"} > 180
+absent(qday_monitor_last_check_seconds{service="accounts"})
+```
+
 ## Respond
 
 - Level 1 opens when evidence is unavailable. Inspect clock, connectivity,

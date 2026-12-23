@@ -39,6 +39,17 @@ const pilot=await rpc.simulateTransaction(tx(0,(await rpc.getLatestBlockhash()).
 console.log({genesis,pilot:pilot.value.unitsConsumed,error:pilot.value.err});
 assert.equal(pilot.value.err,null);
 assert.ok(pilot.value.unitsConsumed>500000);
+if(process.argv[2]==="--multi"){
+  for(const k of keys.slice(1)) await fund(k);
+  const {exercise}=await import("./distributed.mjs");
+  await exercise({Connection,genesis,packet(seq,hash){
+    const i=seq%keys.length;
+    const msg=tx(i,hash,seq,Math.floor(seq/10)%2?10000:0).serializeMessage();
+    const sig=sign(null,msg,secrets[i]);
+    return {id:bs58.encode(sig),bytes:Buffer.concat([Buffer.of(1),sig,msg])};
+  }});
+  process.exit(0);
+}
 if(process.argv[2]!=="--run") process.exit(0);
 for(const k of keys.slice(1)) await fund(k);
 const begin=Date.now(),submitted=[],errors=[];
