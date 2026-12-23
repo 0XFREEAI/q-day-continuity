@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-def summarize(report, lines):
+def summarize(report, lines, require_retries=True):
     costs, retries = {}, {}
     for line in lines:
         if "cost_tracker_stats,is_leader=true " in line:
@@ -19,7 +19,9 @@ def summarize(report, lines):
                 retries[int(match[2])] = int(match[1])
     slots = range(report["startSlot"] + 1, report["endSlot"])
     rows = [[slot, costs[slot], retries.get(slot)] for slot in slots if slot in costs]
-    if not rows or not any(row[2] for row in rows):
+    if not rows or not any(row[2] is not None for row in rows):
+        raise ValueError("Missing leader cost or scheduler telemetry")
+    if require_retries and not any(row[2] for row in rows):
         raise ValueError("No scheduler retry evidence during the load window")
     return dict(measuredSlots=len(rows), missingCostSlots=len(slots)-len(rows),
                 missingSchedulerSlots=sum(row[2] is None for row in rows),

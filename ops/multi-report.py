@@ -10,10 +10,12 @@ summarize = run_path(str(Path(__file__).with_name("slot-report.py")))["summarize
 metrics = []
 for i in range(4):
     with (folder / f"v{i}.log").open(errors="replace") as log:
-        entry = summarize(report, log)
+        entry = summarize(report, log, require_retries=False)
         entry["node"] = i
         metrics.append(entry)
 rows = [r for m in metrics for r in m["rows"]]
+if not report.get("paced") and not any(row[2] for row in rows):
+    raise ValueError("No scheduler retry evidence in the high-load run")
 covered = {r[0] for r in rows}
 groups = report["groups"]
 if sum(sum(g.values()) for g in groups.values()) != report["n"]:

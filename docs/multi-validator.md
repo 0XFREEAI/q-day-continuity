@@ -65,3 +65,11 @@ The leader logs recorded 7,573,430 scheduler retry events across
 retry counter is distinct from client retransmission or delivery failure.
 The local incident opened at 21.092 seconds, escalated at 29.553
 and resolved at 71.643. See [local incident handling](local-escalation.md).
+
+On the same cluster the paced run finalized all 5,364 submissions,
+including 2,070 while the primary was offline. Eighteen landed after
+the cutoff. The nodes agreed on block 898 and reported a common vote
+root of 1,051. The incident opened at 20.604 seconds, escalated at
+29.038 and resolved at 72.599. Both rate and retry settings changed,
+so the result does not isolate the effect of either change. The retry
+policy is a test setting and carries no mainnet delivery guarantee.
