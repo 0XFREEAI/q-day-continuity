@@ -14,7 +14,12 @@ def configure(index=0):
     dev = "qday" + str(index)
     resume = sys.argv[1:] == ["primary", "--resume"]
     names = {n for _, n in socket.if_nameindex()}
-    if index:
+    edge = sys.argv[1:] in (["primary","--mac-edge"],["primary","--vps-edge"])
+    if edge:
+        if names != {"lo","qday1","qday2"}:
+            raise RuntimeError("Expected isolated dual-router edge")
+        index = int(sys.argv[-1] == "--vps-edge")
+    elif index:
         if names - {"lo", "qday0", "qday1", "qday2"} or dev in names:
             raise RuntimeError("Unexpected router interface")
     elif names != ({"lo", "qday0"} if resume else {"lo"}) and not (
@@ -34,7 +39,7 @@ def configure(index=0):
         # Preserve local binding while the secondary VM and SSH stream are down.
         fcntl.ioctl(fd, 0x400454CB, 1)
     for args in (["link", "set", "lo", "up"],
-                 ["addr", "add", local, "peer", remote + "/32", "dev", dev],
+                 ["addr", "add", "10.77.60.1" if edge else local, "peer", remote + "/32", "dev", dev],
                  ["link", "set", dev, "mtu", "1500", "up"]):
         if not resume or args[0] != "addr":
             subprocess.run(["ip", *args], check=True)

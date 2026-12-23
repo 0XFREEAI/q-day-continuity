@@ -18,12 +18,13 @@ def summarize(traffic, recovery, lines):
     slot = r["recoverySlot"]
     check(t["startSlot"] <= r["lockSlot"] <= r["before"] < slot
           <= r["paidSlot"] <= t["endSlot"], "outside traffic or outage")
-    host = r.get("fault") == "secondary-vm"
+    hub = r.get("fault") == "active-hub"
+    host = r.get("fault") == "secondary-vm" or hub
     if host:
         check(t["cadence"] == "steady" and t["batchSize"] == 18 and len(t["starts"]) == 900
               and t["count"] == 16200 and not t["errors"] and max(abs(v-i*100) for i, v in enumerate(t["starts"])) < 100
               and t["start"] < r["requested"] <= r["down"] < r["finalizedOffline"]
-              < t["start"] + 90000 <= r["restart"], "missed steady load or VM outage")
+              < t["start"] + 90000 and (hub or t["start"] + 90000 <= r["restart"]), "missed steady load or outage")
     check(r["lock_vault"]["node"] == 2 and r["recover_vault"]["node"] == (1 if host else 3)
           and r["down"] <= r["switched"] <= r["recover_vault"]["at"]
           <= r["restart"] < r["resolved"], "invalid failover sequence")
@@ -48,7 +49,7 @@ def summarize(traffic, recovery, lines):
     if host:
         # Only count slots at or after the payout proven finalized during VM shutdown.
         lower = slot - 1
-    upper = t["endSlot"] if host else r["paidSlot"]
+    upper = r["offlineThrough"] if hub else t["endSlot"] if host else r["paidSlot"]
     offline = [s for s in costs if lower < s <= upper and t["slots"].get(str(s), 0)]
     heavy = [s for s in offline if costs[s] >= 90000000]
     check(heavy and slot in costs, "no high-cost blocks with finalized traffic during outage")
@@ -81,10 +82,40 @@ def verify_receipt(r, t, receipt, signatures):
           and len(receipt["loads"]) == t["slots"].get(str(receipt["slot"]), 0), "load mismatch")
 
 
+def verify_hub(recovery, event, proof, fault):
+    roots = dict(proof["roots"])
+    ids = recovery["identities"]
+    check(roots[ids[2]] < proof["slot"] < min(roots[ids[i]] for i in [0,1,3])
+          and proof["slot"] == recovery["recoverySlot"] and proof["error"] is None
+          and proof["time"] < event["restart"], "insufficient live stake")
+    check(event["genesis"] == recovery["genesis"] and len(event["misses"]) == 3
+          and event["misses"] == sorted(set(event["misses"]))
+          and event["misses"][0] >= fault["start"]
+          and event["misses"][-1] == event["detected"]
+          and fault["start"] <= fault["isolated"] <= event["detected"] <= event["routed"]
+          <= recovery["recover_vault"]["at"] < recovery["finalizedOffline"] < event["restart"]
+          <= event["online"] <= recovery["resolved"], "wrong detection or restore order")
+    check(len(event["initial"]) == 6 and set(event["initial"].values()) == {"qday1"}
+          and len(event["routes"]) == 6 and event["routes"] == event["retained"]
+          and set(event["routes"].values()) == {"qday2"}
+          and event["prior"] == event["activeAfter"]
+          and len(event["after"]) == 3 and all(event["after"][k] > event["baseline"][k]
+          for k in event["after"]), "standby not proven")
+    check(event["detected"] == recovery["down"] and event["restart"] == recovery["restart"]
+          and event["verified"] < recovery["finalizedOffline"]
+          and recovery["finalizedOffline"] <= proof["time"], "inconsistent clocks")
+    check(set(event["routes"]) == set(event["initial"]) and all(
+        event["prior"][k] > 0 and event["after"][k] > event["packets"][k]
+        for k in ("edge1", "edge2", "edge3")), "missing link activity")
+
+
 if __name__ == "__main__":
     def read(name):
         return json.loads(Path(name + ".json").read_text())
     traffic, recovery = read("traffic"), read("recovery")
+    if recovery.get("fault") == "active-hub":
+        event, proof, fault = read("online"), read("offline"), read("injection")
+        verify_hub(recovery, event, proof, fault)
     if recovery.get("fault") == "secondary-vm":
         proof = read("offline")
         roots = dict(proof["roots"])

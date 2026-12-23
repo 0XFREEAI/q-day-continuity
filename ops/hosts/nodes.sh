@@ -9,6 +9,7 @@ host=10.77.45.1
 interfaces=2
 faucet=127.0.0.1
 case "$1" in
+  active) indexes=(2); host=10.77.45.4; interfaces=5; faucet=10.77.45.1;;
   hub) indexes=(0); interfaces=4;;
   peer1) indexes=(1); host=10.77.45.3; faucet=10.77.45.1;;
   peer2) indexes=(2); host=10.77.45.4; faucet=10.77.45.1;;
@@ -18,7 +19,7 @@ case "$1" in
 esac
 test -z "$(ip route show default)"
 test "$(ip -o link show | wc -l)" -eq "$interfaces"
-ip -4 -o addr show qday0 | grep -F "inet $host "
+ip -4 -o addr show qday0 | grep -E "inet ${host//./\\.}(/32| )"
 agave-validator --version | grep -F '4.5.2'
 declare -A jobs
 finish(){
@@ -44,6 +45,7 @@ launch(){
     --enable-rpc-transaction-history --no-incremental-snapshots --snapshot-interval-slots 500 \
     --log - "${extra[@]}" >> "v$i.log" 2>&1 &
   jobs[$i]=$!
+  if [[ $1 == 2 ]]; then echo "${jobs[$i]}" > node2.pid; fi
 }
 for i in "${indexes[@]}"; do
   launch "$i"

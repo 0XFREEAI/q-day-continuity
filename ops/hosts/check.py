@@ -3,7 +3,7 @@ from copy import deepcopy
 import os
 from link import send, allowed, RepairLimit
 from unittest.mock import patch
-from report import summarize
+from report import summarize, verify_hub
 from topology import assess
 
 votes = [dict(nodePubkey=i, activatedStake=100) for i in "abcd"]
@@ -39,6 +39,27 @@ def stalled_link():
 
 
 stalled_link()
+
+names = ["edge1", "edge2", "edge3"]
+paths = ["1-2", "1-3", "2-1", "2-3", "3-1", "3-2"]
+route = dict.fromkeys(paths, "qday2")
+counts = dict.fromkeys(names, 9)
+detector = dict(genesis="local", misses=[2, 3, 4], detected=4, routed=5,
+                verified=6, restart=12, online=13, initial=dict.fromkeys(paths,"qday1"),
+                routes=route, retained=route, prior=counts, activeAfter=counts,
+                baseline=counts, packets=dict.fromkeys(names,10), after=dict.fromkeys(names,20))
+paid = dict(genesis="local", identities=list("abcd"), recoverySlot=100,
+            recover_vault=dict(at=7), down=4, finalizedOffline=8, restart=12, resolved=14)
+proof = dict(time=10, roots=list(zip("abcd",[101,101,95,101])), slot=100, error=None)
+incident = dict(start=1, isolated=2)
+verify_hub(paid, detector, proof, incident)
+for invalid in (dict(misses=[2,4]),dict(activeAfter=dict.fromkeys(names,20)),
+                dict(after=counts),dict(retained=detector["initial"]),dict(restart=7)):
+    try:
+        verify_hub(paid, dict(detector, **invalid), proof, incident)
+    except ValueError:
+        continue
+    raise AssertionError(invalid)
 
 def packet(a,b,port):
     def addr(n):

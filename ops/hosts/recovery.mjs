@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {existsSync,writeFileSync} from "node:fs";
+import {existsSync,writeFileSync,readFileSync} from "node:fs";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {fileURLToPath} from "node:url";
@@ -25,14 +25,23 @@ assert.ok(!existsSync("recovery.json")&&!existsSync("traffic.stop"));
 signal("client.started");
 const record=()=>writeFileSync("recovery.json",JSON.stringify(report,null,2));
 const host=process.env.LAB_HOST_FAILURE==="1";
+const hub=process.env.LAB_HUB_FAILURE==="1";
+const readEvent=name=>JSON.parse(readFileSync(name,"utf8"));
+if(hub) assert.ok(host&&readEvent("watch.ready").genesis===report.genesis);
 const backup=host?1:3;
-const alert=state=>receive("inbox",host?"host-3":"validator-2",state,Date.now(),8000);
+const alert=state=>receive("inbox",host&&!hub?"host-3":"validator-2",state,Date.now(),8000);
 let target=2,failed,timer;
 async function cut(){
   assert.equal(target,2);
   assert.ok(report.lock_vault);
   report.before=await nodes[2].getSlot();
-  if(host){
+  if(hub){
+    report.fault="active-hub";
+    report.requested=Date.now();
+    signal("proof.ready");
+    await until(()=>existsSync("standby.json"),15000);
+    assert.equal(readEvent("standby.json").genesis,report.genesis);
+  }else if(host){
     report.fault="secondary-vm";
     report.requested=Date.now();
     signal("stop.request");
@@ -43,7 +52,7 @@ async function cut(){
     await until(()=>existsSync("../offline2"),15000);
     await assert.rejects(nodes[2].getVersion(),e=>e.cause?.code==="ECONNREFUSED");
   }
-  report.down=Date.now();
+  report.down=hub?readEvent("standby.json").detected:Date.now();
   alert("unavailable");
   timer=setInterval(()=>alert("unavailable"),2000);
   assert.equal(await nodes[backup].getGenesisHash(),report.genesis);
@@ -94,7 +103,7 @@ try{
   assert.equal(code,0);
   assert.equal(report.lock_vault.node,2);
   assert.equal(report.recover_vault.node,backup);
-  assert.ok(existsSync(host?"vm.off":"../offline2"));
+  assert.ok(existsSync(hub?"standby.json":host?"vm.off":"../offline2"));
   report.paidSlot=await nodes[backup].getSlot();
   if(host){
     await until(async()=>!!await nodes[0].getTransaction(report.recover_vault.sig,
@@ -112,11 +121,19 @@ try{
       return true;
     },15000);
     record();
-    await until(()=>existsSync("traffic-window.json"));
-    await assert.rejects(nodes[3].getVersion());
-    signal("restart.request");
+    if(hub){
+      assert.ok(!existsSync("restore.json"));
+      await assert.rejects(nodes[2].getVersion());
+      report.offlineThrough=await nodes[0].getSlot("finalized");
+      assert.ok(!existsSync("restore.json"));
+      await until(()=>existsSync("restore.json"));
+    }else{
+      await until(()=>existsSync("traffic-window.json"));
+      await assert.rejects(nodes[3].getVersion());
+      signal("restart.request");
+    }
   }
-  report.restart=Date.now();
+  report.restart=hub?readEvent("restore.json").restart:Date.now();
   record();
 }finally{
   if(existsSync("../offline2")) signal("../restart2");

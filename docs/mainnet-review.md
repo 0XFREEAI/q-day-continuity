@@ -50,11 +50,13 @@ one of four voting processes. [Local escalation](local-escalation.md)
 recorded both outages. A [secondary VM shutdown](host-outage.md) tested
 recovery at 180 submitted TPS with 75% of the private stake surviving on
 one laptop. A subsequent [three-machine run](routed-cluster.md) verified
-automatic secondary VM restart, link restoration and ledger reconciliation
-under a scripted outage. The laptop still hosts half the stake and routes
-the test network. Four independent hosts, hub-loss tolerance, unplanned
-outage detection, independent regional infrastructure, production builds,
-external paging and production-specific recovery targets remain open.
+automatic secondary VM restart and ledger reconciliation. The
+[dual-router test](hub-failure.md) verified probe-based detection,
+standby forwarding and a real payout before the primary recovered.
+The laptop still hosts both routing namespaces and half the stake.
+Independent physical paths, four independent hosts, regional signing,
+release builds, external paging, load delivery targets and production
+failure detection still require evidence.
 
 ## Evidence required for release
 
