@@ -21,7 +21,7 @@ and 48-hour delay have not been approved or provisioned.
 - The fee payer is replaceable. A prepared cache is trusted only when program
   owned, correctly tagged, and bound to the uploaded and authorized key.
   Uploaded proof bytes, key fingerprints and authority changes are public.
-- Squads proposal 2 upgraded the devnet vault. A single machine holds
+- Squads proposal 3 upgraded the devnet vault. A single machine holds
   all three test keys. Production operators must select independent
   custodians, confirm signer access and choose a delay and emergency process.
   The 20-second devnet delay is for testing only.
@@ -45,8 +45,8 @@ and 48-hour delay have not been approved or provisioned.
 | User protection | Independent guardian enrollment checks, recovery key backup drills, monitoring and a deployment-specific minimum delay |
 | Custody | Independent review of PDA authority, CPI, prepared caches, guardian voting and domain replay, rent lifecycle and cutoffs |
 | Cryptography | Independent review of pinned ML-DSA and SHAKE dependencies, upstream release overflow setting, test vectors, worst-case compute and dependency provenance |
-| Operations | Cold restart and independent RPC failover, expired registration, sustained congestion, physical backup restoration and incident response rehearsal |
-| Dependencies | Resolve or independently disposition the two RustSec items in the audit brief |
+| Operations | Key restoration from cold storage, expired registration, cluster saturation, independent regional signing infrastructure and incident response rehearsal. See the [public RPC drills](public-rpc.md). |
+| Dependencies | Independently review the new codec, SDK manifest changes and binary reproducibility. Both previous RustSec findings cleared. |
 | Asset scope | Approved program IDs, supported extension combinations and protocol-specific invariants for any additional assets |
 
 Before any release, reproduce each devnet flow from clean dependencies and

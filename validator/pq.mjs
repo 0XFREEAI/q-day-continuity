@@ -6,6 +6,8 @@ import { Connection, PublicKey, Keypair, SystemProgram, Transaction, Transaction
 import { pqChunks, pqRecoveryMessage, vaultMessage, policyMessage } from "../src/pq.js";
 
 const devnet=process.argv.includes("--devnet");
+const failover=process.argv.includes("--failover");
+if(failover) assert.ok(devnet&&process.argv.includes("--extended"));
 const disaster=process.argv.includes("--disaster");
 const faults=[];
 let standby,original,abandoned;
@@ -63,6 +65,37 @@ const num = (n,len) => {const b=Buffer.alloc(len); b.writeUIntLE(n,0,len); retur
 const u64 = n => {const b=Buffer.alloc(8); b.writeBigUInt64LE(n); return b;};
 const info = key => rpc.getAccountInfo(key);
 const rows = [];
+// Withhold the primary for the payout, then reconcile the signature on it.
+// Only signed bytes are sent to the secondary. Never re-sign on timeout.
+async function alternatePayout(tx,signers){
+  assert.equal((original??relay).publicKey.toBase58(),"J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
+  if(disaster) assert.ok(relay===standby && payer.equals(standby.publicKey));
+  assert.ok(signers[0]===relay && signers[1]===next && !wallet);
+  const backup=new Connection("https://solana-devnet.gateway.tatum.io","confirmed");
+  assert.equal(await backup.getGenesisHash(),"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
+  const latest=await backup.getLatestBlockhash();
+  tx.recentBlockhash=latest.blockhash;
+  tx.feePayer=payer;
+  tx.sign(...signers);
+  const raw=tx.serialize();
+  const sig=await backup.sendRawTransaction(raw,{preflightCommitment:"confirmed",maxRetries:2});
+  console.log("secondary submitted",sig);
+  for(let attempt=0;attempt<30;attempt++){
+    await wait(1500);
+    const [status]=(await backup.getSignatureStatuses([sig])).value;
+    if(!status) continue;
+    assert.equal(status.err,null);
+    if(status.confirmationStatus!=="finalized") continue;
+    const confirmed=await rpc.getTransaction(sig,{commitment:"finalized",maxSupportedTransactionVersion:0});
+    if(!confirmed) continue;
+    assert.equal(confirmed.meta.err,null);
+    assert.equal(confirmed.slot,status.slot);
+    assert.deepEqual(Buffer.from(confirmed.transaction.message.serialize()),tx.serializeMessage());
+    console.log("primary reconciled",confirmed.slot);
+    return sig;
+  }
+  throw Error("Unresolved payout. Check finalized status before any new action.");
+}
 async function send(name,keys,...args) {
   const tx = new Transaction();
   if(disaster && relay===standby) tx.add(ComputeBudgetProgram.setComputeUnitPrice({microLamports:1000}));
@@ -74,7 +107,8 @@ async function send(name,keys,...args) {
   const signers=({prepare:[relay,cache],migrate:[relay,wallet,next],enroll:[relay,wallet],
     register_vault:[relay,wallet],bind_guardians:[relay,wallet],lock_vault:[relay,wallet],recover_vault:[relay,next]})[name]??[relay];
   if(!wallet) assert.ok(keys.every(k=>!k.pubkey.equals(owner)) && signers.every(k=>!k.publicKey.equals(owner)));
-  const sig = await sendAndConfirmTransaction(rpc,tx,signers,
+  const sig = failover && name==="recover_vault" && keys[1].pubkey.equals(next.publicKey)
+    ? await alternatePayout(tx,signers) : await sendAndConfirmTransaction(rpc,tx,signers,
     {commitment:"confirmed",preflightCommitment:"confirmed"});
   const bytes = tx.serialize().length;
   assert.ok(bytes<=1232);

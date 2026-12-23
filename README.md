@@ -29,6 +29,8 @@ veto and early exit. Existing locked v4 vaults keep their original policy.
 Read the [mainnet review](docs/mainnet-review.md) before evaluating custody.
 The [audit brief](docs/audit-brief.md), [governance ceremony](docs/production-governance.md)
 and [recovery drill](docs/resilience.md) document the current evidence and limitations.
+See the [public RPC drills](docs/public-rpc.md) for regional checkpoint
+handoff, rate limits and secondary payout verification.
 
 ### Lost-key vault on devnet
 

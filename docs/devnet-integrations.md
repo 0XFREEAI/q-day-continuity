@@ -20,7 +20,7 @@ accounts and transactions and do not submit instructions.
 ```sh
 npm ci --prefix validator --ignore-scripts
 node validator/verify-governance.mjs
-node validator/verify-governance.mjs --vault
+node validator/verify-governance.mjs --wire
 node validator/verify-vault.mjs b9CYojfZvRnBWNArXsynLzYxdQX6p4MkwsUx8GPKVt3rauV9kqt4GywJpv3s8ucAMTg6gbAEEamVVxrXYnisChf 4KsHtVYVf5mq8V3euP6Tv14KcSZoCAFKEYBDaE8vuv9FNDDSrrWUGyYyESm8Fj8CNmRoLWRVNNoPQjvd1JmEE5ka
 node validator/verify-vault.mjs 3j2f1LqUDqacjKyrtqz4dAReba4Qr2qYr3vizHY5draV8ap6xJjy6Eni2P9QjFuR5mDWny2rB9nRfn3QHqAuiQRS 3QrdyAP8xRh44bS5EngdQSi6o8ACUYUd35M6TKM9w9DaQfX5zGT7Po85hL46jD4R7gffXHV562TCmmWKR79kbKP3 orca
 ```
@@ -61,7 +61,7 @@ set the upgrade authority to CQYrURTqHir88aEYYueKvd8iiEyz41nyrdAW6pYrSAi7.
 Proposal 2 H1DHzwNWzsw7rACSRiDSR3qPj5xp4N77vJVGM9ByeE3y
 [upgraded the vault](https://explorer.solana.com/tx/QrRB8K44e8XPAhiFgmrndW3okjL2jpZs8Jxx6GjuwGtUUVhHD2DaxB2rwbtq34sDXd6cuHQdKEnQDA1P72K4FiN?cluster=devnet)
 at slot 536331144 after the same two simulated rejections.
-Using cargo-build-sbf 4.5.0 and platform-tools v1.57, run
+For the historical proposal 2 source at 32ccbb6, using cargo-build-sbf 4.5.0 and platform-tools v1.57, run
 `cargo build-sbf --arch v3 --manifest-path programs/qday/Cargo.toml --features vault-devnet`.
 The 650624-byte binary has SHA-256
 `db3b750b449c9bb9bd836a07d0ac26620d298ded96a1d6de94a4ae7bc6592a20`.
@@ -71,6 +71,14 @@ delay. Confirm each signer can access the intended network. Pin the target
 program, loader, program-data address and buffer digest. Independently
 decode the proposal before approval, verify the authority and bytes after
 execution and retain a tested rollback build.
+
+## Dependency upgrade
+
+[Proposal 3](https://explorer.solana.com/tx/smyeV34w8i5UeWWgFaJC4fShQzJxqhjPeoHQdbpLfrK5gNGAvDcfYYaey2qFYE3HFAWctHxZdWU46vaeCMM2vG5?cluster=devnet)
+executed at slot 536343229. Both approval and delay checks were repeated.
+The 593184-byte size-optimized vault uses the dependency changes and
+build command in the [audit brief](audit-brief.md). Use --wire to check
+the active proposal. The --vault verifier pins the prior build.
 
 ## Token-2022
 

@@ -17,16 +17,18 @@ const [vault]=s.getVaultPda({multisigPda,index:0});
 assert.equal(multisigPda.toBase58(),"2vSNSeUiRi43bXtrAcB4twWsD5AeGqfHzktbdXrLQTkX");
 assert.equal(vault.toBase58(),"CQYrURTqHir88aEYYueKvd8iiEyz41nyrdAW6pYrSAi7");
 assert.equal(feePayer.publicKey.toBase58(),"J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
-const funded=process.argv.includes("--upgrade-vault");
+const wire=process.argv.includes("--upgrade-wire");
+const funded=wire||process.argv.includes("--upgrade-vault");
 const program=new PublicKey(funded?"8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn":"EbaUuGRB7esoDxFWj1FWAzeue68izXCTxywJrDMSc4oC");
 const buffer=new PublicKey(funded?"3kZiR4Tt2Nt1ioBVRrNtvbeMhcF22o81bhpR8GrcdvTe":"2NEQdQqrVaqnSZFutSzo6z4wFRybKP7MqZ1mskmA1yAN");
 const loader=new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 const [data]=PublicKey.findProgramAddressSync([program.toBuffer()],loader);
 const sha=b=>createHash("sha256").update(b).digest("hex");
-const before=funded?"a344a0834f6fc088a41f658df7364edaf09dd3d74d3dfa50706192b3f89fb424":"272dd5d90510f56e0e34150ddadb736b3168abb4078e005b9676b0fc2de47b1b";
-const after=funded?"db3b750b449c9bb9bd836a07d0ac26620d298ded96a1d6de94a4ae7bc6592a20":"edebf5009d18087afbc02275312147a5198c9032d69cb992bf35ae348ff78822";
+const previous="db3b750b449c9bb9bd836a07d0ac26620d298ded96a1d6de94a4ae7bc6592a20";
+const before=wire?previous:funded?"a344a0834f6fc088a41f658df7364edaf09dd3d74d3dfa50706192b3f89fb424":"272dd5d90510f56e0e34150ddadb736b3168abb4078e005b9676b0fc2de47b1b";
+const after=wire?"07651cb58a19a4d36e6a6a9e78ecc27eca2b86941b8e4911e867bc52058f192b":funded?previous:"edebf5009d18087afbc02275312147a5198c9032d69cb992bf35ae348ff78822";
 function matches(bytes,digest){
-  const end=funded?(digest===before?648608:650624):bytes.length;
+  const end=wire?(digest===before?650624:593184):funded?(digest===before?648608:650624):bytes.length;
   return sha(bytes.subarray(0,end))===digest && !bytes.subarray(end).some(Boolean);
 }
 const meta=(pubkey,isWritable=false,isSigner=false)=>({pubkey,isWritable,isSigner});
@@ -37,7 +39,7 @@ const confirm=async(label,promise)=>{
   const result=await connection.confirmTransaction(sig,"confirmed");
   assert.equal(result.value.err,null);
 };
-const transactionIndex=funded?2n:1n;
+const transactionIndex=wire?3n:funded?2n:1n;
 const common={connection,multisigPda,feePayer,transactionIndex,sendOptions:{preflightCommitment:"confirmed"}};
 console.log("multisig",multisigPda.toBase58(),"vault",vault.toBase58());
 if(!await read(multisigPda)){
@@ -86,6 +88,10 @@ assert.ok(!process.argv.includes("--handoff-vault"));
 assert.ok(matches(deployed.subarray(45),before));
 if(funded) assert.deepEqual(deployed.subarray(13,45),vault.toBuffer());
 const pending=await read(buffer);
+assert.ok(pending,"Verified upgrade buffer required before creating the proposal");
+assert.ok([transactionIndex-1n,transactionIndex].includes(BigInt(cfg.transactionIndex.toString())));
+assert.equal(pending.readUInt32LE(),1);
+assert.equal(pending[4],1);
 assert.equal(sha(pending.subarray(37)),after);
 const transfer=new Transaction();
 for(const [account,authority] of [[buffer,pending.subarray(5,37)],[data,deployed.subarray(13,45)]]){

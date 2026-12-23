@@ -7,6 +7,8 @@ const frame="E2XXmdUYDxEzauc4AWSHg7mgFJSxE35VrY9yp8CGCDXi";
 const digest="31275dcc312f9d44726b5ca05fab0a3606e952ea50abe05c0ead048729538980";
 const endpoints=["https://api.devnet.solana.com","https://solana-devnet.gateway.tatum.io","https://solana-devnet.api.onfinality.io/public"];
 const resume=process.argv.includes("--resume");
+const overlap=process.argv.includes("--overlap");
+assert.ok(!resume || !overlap);
 let slot=Number(process.env.QDAY_MIN_SLOT||536338907);
 assert.ok(Number.isSafeInteger(slot)&&slot>=536338907);
 const headers={},calls=[0,0,0],verified=new Set();
@@ -45,7 +47,7 @@ async function read(i){
     console.log(JSON.stringify({slot,source:i,hint:headers[i],utc:new Date().toISOString()}));
   }
 }
-const start=Date.now(),duration=resume?60000:300000;
+const start=Date.now(),duration=resume?60000:overlap?90000:300000;
 // 50 local read requests/sec. A bounded queue shares one finalized snapshot.
 // No client requests are forwarded individually to public providers.
 let pending=0;
@@ -58,7 +60,12 @@ try{
   while(Date.now()-start<duration){
     const t=Date.now(),elapsed=t-start;
     // Withhold the primary route locally from second 75 to 210.
-    const routes=resume?[2,0]:elapsed<75000?[0,1]:elapsed<210000?[1,2]:[0,2];
+    const routes=resume?[2,0,1]:overlap||elapsed<75000?[0,1,2]:elapsed<210000?[1,2]:[0,2,1];
+    if(overlap && elapsed>=15000 && elapsed<65000){
+      // Replay simultaneous provider cooldown without generating rate-limit traffic.
+      blocked[0]=Math.max(blocked[0],start+65000);
+      blocked[1]=Math.max(blocked[1],start+65000);
+    }
     for(const i of routes){
       if(blocked[i]>Date.now()) continue;
       try{await read(i);}
@@ -78,12 +85,22 @@ try{
 }finally{clearInterval(timer);}
 // Stop arrivals before draining the last group against a fresh snapshot.
 if(pending && previous>=0){
-  await read(previous);
-  stats.served+=pending;
-  stats.cycles++;
-  pending=0;
+  for(const i of new Set([previous,2,0,1])){
+    if(blocked[i]>Date.now()) continue;
+    try{await read(i);}
+    catch(e){
+      if(e.code==="ERR_ASSERTION") throw e;
+      stats.failed++;
+      continue;
+    }
+    stats.served+=pending;
+    stats.cycles++;
+    pending=0;
+    break;
+  }
 }
 console.log(JSON.stringify({elapsedMs:Date.now()-start,slot,maxGap,calls,headers,pending,...stats}));
 assert.equal(stats.served+pending+stats.dropped,stats.requested);
+assert.equal(pending,0);
 assert.ok(stats.served>stats.requested*0.95 && maxGap<20000);
-if(!resume) assert.ok(stats.switches>=2 && previous===0 && calls[1]>2);
+if(!resume) assert.ok(stats.switches>=2 && previous===0 && calls[overlap?2:1]>2);
