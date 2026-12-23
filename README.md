@@ -15,8 +15,17 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
+### On-chain ML-DSA-44 prototype
+
+The [v2 local validator guide](docs/pq-v2.md) covers wallet enrollment,
+chunked proof uploads, on-chain verification and live SOL and SPL account
+checks. The program records a destination digest. Assets stay in place.
+The v2 path uses a separate frame and binary signing format.
+
+### Legacy v1 model
+
 The [Anchor prototype](programs/qday/src/lib.rs) registers a wallet-bound frame.
-Default SBF blocks recovery. A local-only feature exercises one-time recovery
+Default SBF blocks v1 recovery. A local-only feature exercises one-time recovery
 with a classical signer. Matching commitments cannot prove balances or DeFi
 positions survived. No assets move.
 

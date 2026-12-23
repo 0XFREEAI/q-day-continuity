@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added v2 on-chain ML-DSA-44 verification, staged uploads, live SOL and SPL snapshot checks, and validator measurements.
+
 - Added the v1 on-chain specification covering the Freeze-Frame account, PDA seeds, instruction ABI, invariants, errors, and recovery event.
 
 ## 0.1.0 — 2026-12-23

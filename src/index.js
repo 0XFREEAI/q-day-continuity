@@ -15,3 +15,4 @@ export {
 } from "./protocol.js";
 export { buildFreezeFramePlan, buildRecoveryPlan } from "./solana.js";
 export { mlDsaMessage, mlDsaVerifier } from "./mldsa.js";
+export { pqChunks, pqRecoveryMessage } from "./pq.js";
