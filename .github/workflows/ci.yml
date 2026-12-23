@@ -27,4 +27,11 @@ jobs:
       - run: node --check validator/verify-vault.mjs
       - run: node --check validator/verify-governance.mjs
       - run: node --check governance/drill.mjs
+      - run: node --check validator/funded.mjs
+      - working-directory: governance
+        run: |
+          npm ci --ignore-scripts
+          npm ls bigint-buffer
+          node check-codec.mjs
+          npm audit --audit-level=high
       - run: cargo fmt --manifest-path governance/probe/Cargo.toml -- --check

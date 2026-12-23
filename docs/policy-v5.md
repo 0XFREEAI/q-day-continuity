@@ -4,8 +4,8 @@
 was [upgraded at slot 536323496](https://explorer.solana.com/tx/51NGcQFEoASkVh7TUVaKSqotLgU9ZSUzj3hWrLNysTswRKkdLgUT9usYarK1W991RHjVGS5H9hX5rWN6FqAtwhF1?cluster=devnet).
 The downloaded 647200 bytes matched the local SBPF build with SHA-256
 `ea788a147f84643440e7e755397b189200aaf5d6a07ddfbbfad09b0e1c68f99b`.
-The previous v4 report records the earlier deployment. This remains a
-single-authority test program with no mainnet release.
+The previous v4 report records the earlier deployment. The [devnet vault](devnet-integrations.md)
+has since moved to Squads. There is no mainnet release.
 
 ## Enrollment and operation
 

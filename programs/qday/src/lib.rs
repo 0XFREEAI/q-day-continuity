@@ -175,7 +175,13 @@ pub mod qday {
             a.mint.owner == a.token.owner
                 && supported_layout(a.mint.owner, &mint, true)
                 && mint[45] == 1
-                && mint[46..50] == [0; 4],
+                && (mint[46..50] == [0; 4]
+                    || raydium_position(
+                        a.mint.owner,
+                        a.mint.key(),
+                        &mint,
+                        ctx.remaining_accounts
+                    )?),
             Fault::InvalidAsset
         );
         let amount = vault_asset(&a.token, owner, a.mint.key())?;
@@ -721,6 +727,38 @@ fn snapshot(
 }
 
 const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+
+// Only the devnet CLMM may retain its position NFT freeze authority.
+fn raydium_position(
+    program: &Pubkey,
+    key: Pubkey,
+    mint: &[u8],
+    extra: &[AccountInfo],
+) -> Result<bool> {
+    const CLMM: Pubkey = pubkey!("DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH");
+    if !cfg!(feature = "vault-devnet")
+        || *program != TOKEN
+        || extra.len() != 1
+        || mint.len() != 82
+        || mint[..4] != [0; 4]
+        || mint[44] != 0
+        || mint[36..44] != 1u64.to_le_bytes()
+        || mint[46..50] != 1u32.to_le_bytes()
+        || extra[0].owner != &CLMM
+        || extra[0].executable
+    {
+        return Ok(false);
+    }
+    let (address, bump) = Pubkey::find_program_address(&[b"position", key.as_ref()], &CLMM);
+    let d = extra[0].try_borrow_data()?;
+    Ok(extra[0].key() == address
+        && d.len() == 281
+        && d[..8] == hashv(&[b"account:PersonalPositionState"]).to_bytes()[..8]
+        && d[8] == bump
+        && d[9..41] == key.to_bytes()
+        && d[41..73] == mint[50..82]
+        && d[81..97] != [0; 16])
+}
 const TOKEN22: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const CACHE_SIZE: usize = 72 + 20544;
 
@@ -1114,6 +1152,49 @@ pub struct Migrate<'info> {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+
+    #[test]
+    fn clmm_enrollment_is_devnet_only_and_bound_to_position() {
+        let clmm = pubkey!("DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH");
+        let key = Pubkey::new_unique();
+        let (position, bump) = Pubkey::find_program_address(&[b"position", key.as_ref()], &clmm);
+        let mut mint = [0; 82];
+        mint[36] = 1;
+        mint[45] = 1;
+        mint[46] = 1;
+        mint[50..].copy_from_slice(Pubkey::new_unique().as_ref());
+        let mut bytes = [0; 281];
+        bytes[..8].copy_from_slice(&hashv(&[b"account:PersonalPositionState"]).to_bytes()[..8]);
+        bytes[8] = bump;
+        bytes[9..41].copy_from_slice(key.as_ref());
+        bytes[41..73].copy_from_slice(&mint[50..]);
+        bytes[81] = 1;
+        let mut lamports = 1;
+        let accounts = [AccountInfo::new(
+            &position,
+            false,
+            false,
+            &mut lamports,
+            &mut bytes,
+            &clmm,
+            false,
+            0,
+        )];
+        let check = |m: &[u8]| raydium_position(&TOKEN, key, m, &accounts).unwrap();
+        assert_eq!(check(&mint), cfg!(feature = "vault-devnet"));
+        assert!(!raydium_position(&TOKEN22, key, &mint, &accounts).unwrap());
+        assert!(!raydium_position(&TOKEN, key, &mint, &[]).unwrap());
+        for offset in [0, 36, 44, 46, 50] {
+            let mut changed = mint;
+            changed[offset] ^= 1;
+            assert!(!check(&changed));
+        }
+        for offset in [0, 8, 9, 41, 81] {
+            accounts[0].try_borrow_mut_data().unwrap()[offset] ^= 1;
+            assert!(!check(&mint));
+            accounts[0].try_borrow_mut_data().unwrap()[offset] ^= 1;
+        }
+    }
 
     #[test]
     fn extension_allowlist() {

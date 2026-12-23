@@ -21,16 +21,21 @@ const rpc = new Connection(devnet?"https://api.devnet.solana.com":"http://127.0.
     if(!devnet) return run(url,options);
     const start=Math.max(Date.now(),nextRequest);
     nextRequest=start+500;
-    setTimeout(()=>run(url,options),start-Date.now());
+    setTimeout(()=>run(url,options),Math.max(0,start-Date.now()));
   }
 });
 if(devnet) assert.equal(await rpc.getGenesisHash(),"EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
 const early=process.argv.includes("--exit");
 const policyMode=early || process.argv.includes("--policy");
 const extended=process.argv.includes("--extended");
+const ray=process.argv.includes("--raydium");
+const funded=process.argv.includes("--funded");
 const orca=process.argv.includes("--orca");
+assert.ok(!ray || (funded&&!orca));
+assert.ok(!funded || (devnet&&(orca||ray)&&!extended&&!policyMode&&!process.argv.includes("--token22")));
+const positionMode=ray||orca;
 if(orca) assert.ok(devnet&&!extended&&!policyMode&&!process.argv.includes("--token22"));
-const vault=orca || extended || policyMode || process.argv.includes("--vault");
+const vault=positionMode || extended || policyMode || process.argv.includes("--vault");
 const defi=process.argv.includes("--defi");
 if(defi) assert.ok(devnet&&!vault);
 const programId = new PublicKey(vault||defi?"8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn":"HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj");
@@ -90,16 +95,17 @@ async function allocate(space,initialize) {
 const whirlpoolProgram=new PublicKey("whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc");
 const ataProgram=new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const probeMint=Keypair.generate();
-const mint=orca?probeMint.publicKey:await allocate(extended?346:82,k=>[
+const mint=positionMode?probeMint.publicKey:await allocate(extended?346:82,k=>[
   ...(extended?[
     tokenIx([meta(k,true)],Buffer.of(39,0),payer.toBuffer(),k.toBuffer()),
     tokenIx([meta(k,true)],Buffer.of(26,0,1),payer.toBuffer(),Buffer.of(1),payer.toBuffer(),num(50,2),u64(10n))
   ]:[]),
   tokenIx([meta(k,true)],Buffer.of(20,0),payer.toBuffer(),Buffer.of(0))
 ]);
-const token=orca?PublicKey.findProgramAddressSync([owner.toBuffer(),tokenProgram.toBuffer(),mint.toBuffer()],ataProgram)[0]:
+const token=positionMode?PublicKey.findProgramAddressSync([owner.toBuffer(),tokenProgram.toBuffer(),mint.toBuffer()],ataProgram)[0]:
   await allocate(extended?183:165,k=>tokenIx([meta(k,true),meta(mint)],Buffer.of(18),owner.toBuffer()));
-const [nftPosition,bump]=PublicKey.findProgramAddressSync([Buffer.from("position"),mint.toBuffer()],whirlpoolProgram);
+const protocolProgram=ray?new PublicKey("DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH"):whirlpoolProgram;
+const [nftPosition,bump]=PublicKey.findProgramAddressSync([Buffer.from("position"),mint.toBuffer()],protocolProgram);
 const orcaCall=(name,keys,tail,signer)=>sendAndConfirmTransaction(rpc,new Transaction().add(
   new TransactionInstruction({programId:whirlpoolProgram,keys,data:Buffer.concat([hash("global:"+name).subarray(0,8),tail])})
 ),[relay,signer],{commitment:"confirmed",preflightCommitment:"confirmed"});
@@ -113,8 +119,13 @@ async function adjust(amount) {
 }
 let signer=meta(payer,true,true);
 const system=meta(SystemProgram.programId);
-let positionBytes;
-if(orca){
+let positionBytes,withdraw;
+if(funded){
+  const {openFunded}=await import("./funded.mjs");
+  withdraw=await openFunded({ray,rpc,relay,wallet,owner,probeMint,token,nftPosition,program:protocolProgram,
+    tokenProgram,ataProgram,system,allocate,tokenIx,meta,hash,u64,num});
+  positionBytes=(await info(nftPosition)).data;
+}else if(orca){
   const pool=new PublicKey("8drsu66VVXSCAoSi1Cg3qn364UMV21JLcpBoYHzpFokK");
   console.log("open",await orcaCall("open_position",[signer,meta(owner),meta(nftPosition,true),
     meta(mint,true,true),meta(token,true),meta(pool),meta(tokenProgram),system,
@@ -145,7 +156,7 @@ if(vault) {
   const delay=devnet?140n:32n;
   const amount=1000000n;
   const state=hash(Buffer.concat([Buffer.from("qday/vault/assets/v4"),token.toBuffer(),
-    tokenProgram.toBuffer(),mint.toBuffer(),u64(orca?1n:100n),u64(amount)]));
+    tokenProgram.toBuffer(),mint.toBuffer(),u64(positionMode?1n:100n),u64(amount)]));
   const fields={program:programId.toBuffer(),frame:frame.toBuffer(),domain,owner:owner.toBuffer(),cutoff,keyHash,state};
   const accounts=()=>[meta(frame),meta(upload,true),signer];
   const proof=()=>[meta(token,true),meta(tokenProgram),meta(upload,true),signer,meta(cache.publicKey)];
@@ -155,7 +166,12 @@ if(vault) {
     for(const {offset,bytes} of pqChunks(key.pk,sign(null,message,key.privateKey)))
       await send("append",accounts(),num(offset,2),num(bytes.length,4),bytes);
   }
-  await send("register_vault",[meta(frame,true),meta(owner,false,true),meta(token),meta(mint),signer,system],u64(cutoff),keyHash,domain,u64(amount));
+  const register=extra=>send("register_vault",[meta(frame,true),meta(owner,false,true),meta(token),meta(mint),signer,system,...extra],u64(cutoff),keyHash,domain,u64(amount));
+  if(ray){
+    await assert.rejects(register([]),/InvalidAsset/);
+    await assert.rejects(register([meta(mint)]),/InvalidAsset/);
+  }
+  await register(ray?[meta(nftPosition)]:[]);
   const registered=await info(frame);
   if(policyMode){
     const bind=keys=>send("bind_guardians",[meta(frame,true),meta(token),meta(owner,false,true),meta(policy,true),signer,system],
@@ -262,7 +278,7 @@ if(vault) {
   await recover(next.publicKey);
   const migrated=(await info(token)).data;
   assert.deepEqual(migrated.subarray(32,64),next.publicKey.toBuffer());
-  assert.equal(migrated.readBigUInt64LE(64),orca?1n:100n);
+  assert.equal(migrated.readBigUInt64LE(64),positionMode?1n:100n);
   if(extended) assert.deepEqual(migrated.subarray(165),extensions);
   assert.equal(await rpc.getBalance(next.publicKey),Number(amount));
   assert.equal((await info(frame)).lamports,registered.lamports);
@@ -270,7 +286,10 @@ if(vault) {
   await assert.rejects(send("begin_upload",[...accounts(),system]),/AlreadyRecovered/);
   await send("release_cache",[meta(cache.publicKey,true),signer]);
   assert.equal(await info(cache.publicKey),null);
-  if(orca){
+  if(funded){
+    assert.deepEqual((await info(nftPosition)).data,positionBytes);
+    await withdraw(next);
+  }else if(orca){
     assert.deepEqual((await info(nftPosition)).data,positionBytes);
     console.log("close",await orcaCall("close_position",[meta(next.publicKey,false,true),meta(payer,true),
       meta(nftPosition,true),meta(mint,true),meta(token,true),meta(tokenProgram)],Buffer.alloc(0),next));

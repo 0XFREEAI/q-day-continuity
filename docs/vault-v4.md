@@ -11,7 +11,7 @@ The separate [vault program](https://explorer.solana.com/address/8TBPZA3Fn7vyUtJ
 was [deployed at slot 536320806](https://explorer.solana.com/tx/3s15ShTV5zejZQmvMyua8yCuJ4md2RXDkwXs6eJGFoeTbQA3F1o31fmpeZyf4at4mD2wgf2hTHjVc4vxVH6P3z1z?cluster=devnet).
 Its downloaded 606544 bytes matched the local build with SHA-256
 `be1017637acdb5a2d28a1de4a7321cd348b4f5d479e130840e5eaa1392eb8ec6`.
-The devnet upgrade authority is a single test key. The v3 deployment is unchanged.
+The [subsequent devnet upgrade](devnet-integrations.md) moved the vault to Squads. The v3 deployment is unchanged.
 
 | Fixture | Enrollment | Recovery | Finalized recovery slot | Recovery CU |
 |---|---|---|---:|---:|

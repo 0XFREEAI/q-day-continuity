@@ -9,17 +9,18 @@ fixtures. No independent cryptographic or custody audit has been supplied.
   No after-the-fact access to other wallet assets exists. Unlocking changes
   token account authority and leaves the address unchanged.
 - Support is limited to initialized accounts without delegates, wrapping
-  or separate close authority and mints without freeze authority.
+  or separate close authority and mints without freeze authority, except
+  for the devnet-only Raydium CLMM position enrollment check.
   See [tested extensions and positions](devnet-integrations.md) for the allowlist.
   The v3 position root checks exact account bytes and cannot authorize a
   position migration. Price updates or interest accrual can change those bytes.
 - The fee payer is replaceable. A prepared cache is trusted only when program
   owned, correctly tagged, and bound to the uploaded and authorized key.
   Uploaded proof bytes, key fingerprints and authority changes are public.
-- The Squads threshold and delay were tested on an isolated loader probe.
-  The deployed vault still has a single test upgrade authority. Before
-  transferring any production authority, verify independent custody and
-  remove the development SDK dependency flagged in the integration report.
+- Squads proposal 2 upgraded the devnet vault. A single machine holds
+  all three test keys. Production operators must select independent
+  custodians, confirm signer access and choose a delay and emergency process.
+  The 20-second devnet delay is for testing only.
 - The clock is slot-based. A delay gives operators an opportunity to respond
   only if they monitor the policy and retain the current key. Guardians cannot
   override a malicious primary that continually vetoes them. A compromised
