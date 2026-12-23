@@ -1,6 +1,6 @@
 # Local SBF checks
 
-For the default ML-DSA-44 program follow [the v2 guide](../docs/pq-v2.md).
+For the default ML-DSA-44 program follow [the v3 guide](../docs/pq-v3.md).
 The checks below cover the legacy classical path.
 
 Run from the repository root with Node 26 and the Solana CLI. Use a fresh ledger each time.

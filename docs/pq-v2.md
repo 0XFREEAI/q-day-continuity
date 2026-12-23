@@ -1,5 +1,8 @@
 # ML-DSA-44 recovery on local Solana
 
+Historical guide for commit 3fbeeb3. The current incompatible ABI and
+signing domain are documented in [v3](pq-v3.md).
+
 This experimental path uses a separate PqFrame account. Legacy v1 frames
 cannot be upgraded by a relay. No instruction moves funds or changes token
 authority. Recovery records the signed destination digest in the frame.

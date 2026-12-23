@@ -21,7 +21,13 @@ pub mod qday {
             key_hash != [0; 32] && domain != [0; 32],
             Fault::InvalidKeySet
         );
-        let state = snapshot(&ctx.accounts.owner, &ctx.accounts.token)?;
+        let floors = balances(&ctx.accounts.owner, &ctx.accounts.token)?;
+        let state = snapshot(
+            &ctx.accounts.owner,
+            &ctx.accounts.token,
+            floors,
+            ctx.remaining_accounts,
+        )?;
         ctx.accounts.frame.set_inner(PqFrame {
             owner,
             cutoff,
@@ -30,6 +36,8 @@ pub mod qday {
             state,
             destination: [0; 32],
             recovered: 0,
+            floors,
+            migrated: false,
         });
         Ok(())
     }
@@ -54,6 +62,53 @@ pub mod qday {
         Ok(())
     }
 
+    pub fn prepare(ctx: Context<Prepare>) -> Result<()> {
+        use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, VerifyingKey};
+        let pk = ctx
+            .accounts
+            .upload
+            .bytes
+            .get(..1312)
+            .ok_or(Fault::InvalidChunk)?;
+        let key = hashv(&[pk]).to_bytes();
+        require!(
+            key == ctx.accounts.frame.key_hash,
+            Fault::UnknownRecoveryKey
+        );
+        let mut buf = ctx.accounts.cache.try_borrow_mut_data()?;
+        require!(
+            buf.len() == CACHE_SIZE && buf[..8] == [0; 8],
+            Fault::InvalidChunk
+        );
+        let prepared = PreparedVerifyingKey::<false>::mut_from_bytes(&mut buf[72..])
+            .map_err(|_| error!(Fault::InvalidChunk))?;
+        VerifyingKey::<false>::ref_from_bytes(pk)
+            .map_err(|_| error!(Fault::InvalidRecoveryProof))?
+            .prepare_into(prepared);
+        buf[..8].copy_from_slice(b"QDAYKEY3");
+        buf[8..40].copy_from_slice(&key);
+        buf[40..72].copy_from_slice(ctx.accounts.relay.key.as_ref());
+        Ok(())
+    }
+
+    pub fn release_cache(ctx: Context<ReleaseCache>) -> Result<()> {
+        let cache = &ctx.accounts.cache;
+        {
+            let buf = cache.try_borrow_data()?;
+            require!(
+                buf.len() == CACHE_SIZE
+                    && &buf[..8] == b"QDAYKEY3"
+                    && &buf[40..72] == ctx.accounts.relay.key.as_ref(),
+                Fault::InvalidChunk
+            );
+        }
+        ctx.accounts.relay.add_lamports(cache.lamports())?;
+        cache.sub_lamports(cache.lamports())?;
+        cache.resize(0)?;
+        cache.assign(&anchor_lang::system_program::ID);
+        Ok(())
+    }
+
     pub fn finalize(ctx: Context<Finalize>, destination: [u8; 32]) -> Result<()> {
         let frame = &mut ctx.accounts.frame;
         let slot = Clock::get()?.slot;
@@ -61,7 +116,12 @@ pub mod qday {
         require!(slot > frame.cutoff, Fault::CutoffNotReached);
         require!(destination != [0; 32], Fault::InvalidIdentity);
         require!(
-            snapshot(&ctx.accounts.owner, &ctx.accounts.token)? == frame.state,
+            snapshot(
+                &ctx.accounts.owner,
+                &ctx.accounts.token,
+                frame.floors,
+                ctx.remaining_accounts
+            )? == frame.state,
             Fault::StateCommitmentMismatch
         );
         let data = &ctx.accounts.upload.bytes;
@@ -72,7 +132,7 @@ pub mod qday {
             Fault::UnknownRecoveryKey
         );
         let msg = hashv(&[
-            b"qday/pq/v2",
+            b"qday/pq/v3",
             ID.as_ref(),
             frame.key().as_ref(),
             &frame.domain,
@@ -83,8 +143,13 @@ pub mod qday {
             &[2],
             &destination,
         ]);
-        use solana_ml_dsa::ml_dsa_44::{Signature, VerifyingKey};
-        VerifyingKey::<false>::ref_from_bytes(pk)
+        let buf = ctx.accounts.cache.try_borrow_data()?;
+        require!(
+            buf.len() == CACHE_SIZE && &buf[..8] == b"QDAYKEY3" && buf[8..40] == frame.key_hash,
+            Fault::UnknownRecoveryKey
+        );
+        use solana_ml_dsa::ml_dsa_44::{PreparedVerifyingKey, Signature};
+        PreparedVerifyingKey::<false>::ref_from_bytes(&buf[72..])
             .and_then(|k| k.verify(msg.as_ref(), Signature::ref_from_bytes(sig)?))
             .map_err(|_| error!(Fault::InvalidRecoveryProof))?;
         frame.destination = destination;
@@ -95,6 +160,54 @@ pub mod qday {
             destination,
             slot
         });
+        Ok(())
+    }
+
+    pub fn migrate(ctx: Context<Migrate>) -> Result<()> {
+        let f = &mut ctx.accounts.frame;
+        let dest = ctx.accounts.destination.key();
+        require!(
+            f.recovered > 0
+                && !f.migrated
+                && dest != f.owner
+                && hashv(&[dest.as_ref()]).to_bytes() == f.destination,
+            Fault::InvalidIdentity
+        );
+        require!(
+            snapshot(
+                &ctx.accounts.owner,
+                &ctx.accounts.token,
+                f.floors,
+                ctx.remaining_accounts
+            )? == f.state,
+            Fault::StateCommitmentMismatch
+        );
+        use anchor_lang::solana_program::{
+            instruction::{AccountMeta, Instruction},
+            program::invoke,
+        };
+        // Token SetAuthority, AccountOwner, Some(new owner).
+        let ix = Instruction {
+            program_id: ctx.accounts.token_program.key(),
+            accounts: vec![
+                AccountMeta::new(ctx.accounts.token.key(), false),
+                AccountMeta::new_readonly(f.owner, true),
+            ],
+            data: [&[6u8, 2, 1][..], dest.as_ref()].concat(),
+        };
+        invoke(
+            &ix,
+            &[
+                ctx.accounts.token.to_account_info(),
+                ctx.accounts.owner.to_account_info(),
+                ctx.accounts.token_program.to_account_info(),
+            ],
+        )?;
+        require!(
+            &ctx.accounts.token.try_borrow_data()?[32..64] == dest.as_ref(),
+            Fault::InvalidAsset
+        );
+        f.migrated = true;
         Ok(())
     }
 
@@ -241,28 +354,78 @@ pub enum Fault {
     InvalidAsset,
 }
 
-fn snapshot(owner: &SystemAccount, token: &UncheckedAccount) -> Result<[u8; 32]> {
+fn balances(owner: &SystemAccount, token: &UncheckedAccount) -> Result<[u64; 3]> {
+    let data = token.try_borrow_data()?;
+    require!(
+        (*token.owner == TOKEN || *token.owner == TOKEN22) && data.len() == 165,
+        Fault::InvalidAsset
+    );
+    Ok([
+        owner.lamports(),
+        token.lamports(),
+        u64::from_le_bytes(data[64..72].try_into().unwrap()),
+    ])
+}
+
+fn snapshot(
+    owner: &SystemAccount,
+    token: &UncheckedAccount,
+    floors: [u64; 3],
+    positions: &[AccountInfo],
+) -> Result<[u8; 32]> {
+    let now = balances(owner, token)?;
+    require!(
+        now.iter().zip(floors).all(|(n, min)| *n >= min),
+        Fault::StateCommitmentMismatch
+    );
+    require!(positions.len() <= 4, Fault::InvalidAsset);
+    let mut root = [0u8; 32];
+    for (i, p) in positions.iter().enumerate() {
+        require!(
+            !p.is_writable
+                && !p.executable
+                && !p.data_is_empty()
+                && p.data_len() <= 8192
+                && !positions[..i].iter().any(|x| x.key == p.key),
+            Fault::InvalidAsset
+        );
+        root = hashv(&[
+            &root,
+            p.key.as_ref(),
+            p.owner.as_ref(),
+            &p.try_borrow_data()?,
+        ])
+        .to_bytes();
+    }
     let data = token.try_borrow_data()?;
     require!(
         owner.data_is_empty()
             && data.len() == 165
             && data[108] == 1
+            && data[72..76] == [0; 4]
+            && data[109..113] == [0; 4]
+            && data[129..133] == [0; 4]
             && &data[32..64] == owner.key().as_ref(),
         Fault::InvalidAsset
     );
     Ok(hashv(&[
-        b"qday/assets/v2",
+        b"qday/assets/v3",
         owner.key().as_ref(),
-        &owner.lamports().to_le_bytes(),
+        &floors[0].to_le_bytes(),
         token.key().as_ref(),
         token.owner.as_ref(),
-        &token.lamports().to_le_bytes(),
-        &data,
+        &floors[1].to_le_bytes(),
+        &data[..64],
+        &floors[2].to_le_bytes(),
+        &data[72..],
+        &root,
     ])
     .to_bytes())
 }
 
 const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const TOKEN22: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+const CACHE_SIZE: usize = 72 + 20544;
 
 #[account]
 #[derive(InitSpace)]
@@ -274,6 +437,8 @@ pub struct PqFrame {
     pub state: [u8; 32],
     pub destination: [u8; 32],
     pub recovered: u64,
+    pub floors: [u64; 3],
+    pub migrated: bool,
 }
 
 #[account]
@@ -296,7 +461,6 @@ pub struct Enroll<'info> {
     #[account(signer)]
     pub owner: SystemAccount<'info>,
     /// CHECK: legacy SPL ownership, layout and wallet checked in snapshot.
-    #[account(owner=TOKEN)]
     pub token: UncheckedAccount<'info>,
     #[account(mut,constraint=payer.key()!=owner.key())]
     pub payer: Signer<'info>,
@@ -340,6 +504,41 @@ pub struct Finalize<'info> {
     pub relay: Signer<'info>,
     pub owner: SystemAccount<'info>,
     /// CHECK: legacy SPL ownership, layout and wallet checked in snapshot.
-    #[account(owner=TOKEN)]
     pub token: UncheckedAccount<'info>,
+    /// CHECK: exact key, marker and length verified before use.
+    #[account(owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Prepare<'info> {
+    pub frame: Account<'info, PqFrame>,
+    #[account(seeds=[b"proof",frame.key().as_ref(),relay.key().as_ref()],bump)]
+    pub upload: Account<'info, Upload>,
+    pub relay: Signer<'info>,
+    /// CHECK: newly allocated program-owned storage with zero header.
+    #[account(mut,signer,owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
+}
+#[derive(Accounts)]
+pub struct ReleaseCache<'info> {
+    /// CHECK: header identifies the refund signer.
+    #[account(mut,owner=crate::ID)]
+    pub cache: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub relay: Signer<'info>,
+}
+#[derive(Accounts)]
+pub struct Migrate<'info> {
+    #[account(mut,has_one=owner,seeds=[b"pq",owner.key().as_ref()],bump)]
+    pub frame: Account<'info, PqFrame>,
+    #[account(signer)]
+    pub owner: SystemAccount<'info>,
+    pub destination: Signer<'info>,
+    /// CHECK: the snapshot verifies data and token program.
+    #[account(mut,owner=token_program.key())]
+    pub token: UncheckedAccount<'info>,
+    /// CHECK: balances permits only the two SPL program IDs.
+    #[account(executable)]
+    pub token_program: UncheckedAccount<'info>,
 }

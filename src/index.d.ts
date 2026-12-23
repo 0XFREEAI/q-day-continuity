@@ -36,6 +36,7 @@ export function createIdentity(input: { namespace?: string; identity: string; sc
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
 export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
 export const PROTOCOL_VERSION: 1;
+export function positionRoot(positions: readonly {address: Uint8Array; program: Uint8Array; account: {owner: Uint8Array; data: Uint8Array; executable: boolean}}[]): Uint8Array;
 export function pqChunks(publicKey: Uint8Array, signature: Uint8Array): { offset: number; bytes: Uint8Array }[];
 export function pqRecoveryMessage(fields: { program: Uint8Array; frame: Uint8Array; domain: Uint8Array; owner: Uint8Array; cutoff: bigint; keyHash: Uint8Array; state: Uint8Array; destination: Uint8Array }): Uint8Array;
 export function mlDsaMessage(domain: string, frame: FreezeFrame, recovery: RecoveryRequest): Uint8Array;

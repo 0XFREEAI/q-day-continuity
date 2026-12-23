@@ -15,12 +15,12 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
-### On-chain ML-DSA-44 prototype
+### Devnet v3
 
-The [v2 local validator guide](docs/pq-v2.md) covers wallet enrollment,
-chunked proof uploads, on-chain verification and live SOL and SPL account
-checks. The program records a destination digest. Assets stay in place.
-The v2 path uses a separate frame and binary signing format.
+See the [v3 test guide](docs/pq-v3.md) for ML-DSA-44 verification, balance
+floors, optional account commitments and cooperative token account migration.
+The [devnet program](https://explorer.solana.com/address/HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj?cluster=devnet)
+is experimental. Use disposable test assets only. No independent audit has been completed.
 
 ### Legacy v1 model
 

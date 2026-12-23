@@ -4,6 +4,9 @@ anchor_version = "0.32.1"
 [programs.localnet]
 qday = "HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj"
 
+[programs.devnet]
+qday = "HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj"
+
 [provider]
 cluster = "Localnet"
 wallet = "~/.config/solana/id.json"

@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pqChunks, pqRecoveryMessage } from "../src/index.js";
+import { pqChunks, pqRecoveryMessage, positionRoot } from "../src/index.js";
+
+test("position commitments bind owner, order and account contents", () => {
+  const program=Buffer.alloc(32,1);
+  const a={address:Buffer.alloc(32,2),program,account:{owner:program,executable:false,data:Buffer.of(9)}};
+  const b={...a,address:Buffer.alloc(32,3)};
+  assert.notDeepEqual(positionRoot([a,b]),positionRoot([b,a]));
+  assert.notDeepEqual(positionRoot([a]),positionRoot([{...a,account:{...a.account,data:Buffer.of(8)}}]));
+  assert.throws(()=>positionRoot([a,a]));
+  assert.throws(()=>positionRoot([{...a,program:b.address}]));
+  assert.throws(()=>positionRoot(Array(5).fill(a)));
+});
 
 test("proof chunks preserve key and signature in order", () => {
   const pk = Buffer.alloc(1312,1), sig = Buffer.alloc(2420,2);
