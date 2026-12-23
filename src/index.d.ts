@@ -36,6 +36,8 @@ export function createIdentity(input: { namespace?: string; identity: string; sc
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
 export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
 export const PROTOCOL_VERSION: 1;
+export function mlDsaMessage(domain: string, frame: FreezeFrame, recovery: RecoveryRequest): Uint8Array;
+export function mlDsaVerifier(domain: string, frame: FreezeFrame, resolveTrustedKey: (id: string) => unknown): (request: RecoveryRequest) => boolean;
 export const ENVELOPE_KIND: "q-day-continuity/recovery";
 export function validateFreezeFrame(frame: FreezeFrame): FreezeFrame;
 export function validateRecoveryRequest(recovery: RecoveryRequest): RecoveryRequest;

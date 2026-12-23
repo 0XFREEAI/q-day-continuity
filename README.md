@@ -15,7 +15,17 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 **Early reference implementation — not production-ready.**
 
-The current release does not verify Falcon, ML-DSA, XMSS, Solana transaction signatures, or on-chain account proofs. It provides a deterministic policy and commitment model that can be used to design and test the eventual on-chain protocol.
+The [Anchor prototype](programs/qday/src/lib.rs) registers a wallet-bound frame.
+Default SBF blocks recovery. A local-only feature exercises one-time recovery
+with a classical signer. Matching commitments cannot prove balances or DeFi
+positions survived. No assets move.
+
+The optional Node 26 ML-DSA-44 adapter verifies signatures off chain. Supply
+`mlDsaVerifier(domain, frame, resolveTrustedKey)` as the synchronous verifier.
+Use a trusted network/program domain and resolve each key ID to a pre-enrolled
+public KeyObject. Sign the bytes from `mlDsaMessage(domain, frame, request)`
+and put the base64 signature in request.proof. The program cannot consume
+this proof yet. See [local validator instructions](validator/README.md).
 
 Before production use, the project needs audited signature adapters, Solana account proofs, replay protection, a deployed recovery program, formal state-invariant definitions, and an independent security review.
 
@@ -47,18 +57,19 @@ const frame = createFreezeFrame({
   recoveryKeyIds: ["pq-recovery-key-1"]
 });
 
-const receipt = verifyRecovery({
-  freezeFrame: frame,
-  currentSlot: 1_000_001,
-  recovery: {
+const recoveryInput = {
     qid: identity.qid,
     recoveryKeyId: "pq-recovery-key-1",
     nextScheme: "ml-dsa-44",
     nextIdentity: "pq-wallet-public-key",
     preservedStateCommitment: frame.stateCommitment,
     proof: "implementation-defined"
-  },
-  verifier: () => true // Replace with an audited PQ verifier.
+};
+const receipt = verifyRecovery({
+  freezeFrame: frame,
+  currentSlot: 1_000_001,
+  recovery: recoveryInput,
+  verifier: () => false // No trusted key configured. Expect rejection.
 });
 ```
 
@@ -94,8 +105,7 @@ account, and data intent but does not sign or submit a transaction.
 5. Add adversarial replay, race, and compromised-key tests.
 6. Publish a conformance suite and Q-Day readiness GitHub Action.
 
-Real PQ signature verification, Solana program code, account proofs, and an
-independent security audit are intentionally outside this reference SDK.
+The abstract plans use symbolic accounts. See validator/run.mjs for actual instruction encoding and signer roles.
 
 ## Security
 

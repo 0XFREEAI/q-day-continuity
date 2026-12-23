@@ -37,7 +37,7 @@ export function verifyRecovery({ freezeFrame, recovery, currentSlot, verifier })
   if (!SUPPORTED_SCHEMES.includes(recovery.nextScheme)) return fail("unsupported_next_scheme");
   if (recovery.preservedStateCommitment !== freezeFrame.stateCommitment) return fail("state_commitment_mismatch");
   if (typeof verifier !== "function") return fail("verifier_required");
-  if (!verifier(recovery)) return fail("invalid_recovery_proof");
+  if (verifier(recovery) !== true) return fail("invalid_recovery_proof");
   return {
     ok: true,
     qid: freezeFrame.qid,

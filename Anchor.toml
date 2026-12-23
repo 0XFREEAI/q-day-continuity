@@ -1,0 +1,15 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[programs.localnet]
+qday = "HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj"
+
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "node validator/run.mjs --locked"
+
+[test.validator]
+rpc_port = 18899

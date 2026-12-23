@@ -1,6 +1,6 @@
 # Q-Day Continuity — Solana On-Chain Specification v1
 
-Status: design specification. This document is not an implementation or a security audit.
+Local Anchor prototype. Default recovery fails closed. Only the local-classical build accepts scheme 0 with an empty proof and an allowlisted transaction signer.
 
 ## 1. Scope
 
@@ -13,10 +13,10 @@ The program does not custody user assets and does not infer arbitrary account da
 The canonical Freeze-Frame PDA is derived from:
 
 ```text
-["qday", qid_bytes]
+["qday", qid_hash]
 ```
 
-where `qid_bytes` is the UTF-8 byte representation of the qID. A deployment must reject qIDs longer than 128 bytes. The PDA bump is stored in the account.
+Use the full SHA-256 digest of UTF-8 `solana-qid-v1:solana:<base58 authority>`. The program recomputes it from the signing payer and stores the canonical bump. The SDK displays the first 24 digest bytes as hex after `qid_`.
 
 ## 3. Account layout
 
@@ -31,8 +31,7 @@ FreezeFrame
   qid_hash:            [u8; 32]
   cutoff_slot:         u64
   state_commitment:    [u8; 32]
-  recovery_key_count:  u16
-  recovery_keys:       Vec<[u8; 32]>
+  recovery_keys:       Vec<[u8; 32]> // Borsh u32 length
   recovered_at_slot:   Option<u64>
   next_scheme:         Option<u8>
   next_identity_hash:  Option<[u8; 32]>
@@ -45,7 +44,7 @@ FreezeFrame
 
 ### `initialize_freeze_frame`
 
-Accounts: `freeze_frame` (writable PDA), `payer` (signer and writable), and `system_program`.
+Accounts: `freeze_frame` (writable PDA), `authority` (signer and writable), and `system_program`.
 
 Arguments:
 
@@ -56,11 +55,11 @@ state_commitment: [u8; 32]
 recovery_keys: Vec<[u8; 32]>
 ```
 
-The instruction fails if the cutoff is in the past, the key list is empty or exceeds 16 entries, or the PDA already exists.
+Require a future cutoff and 1–16 distinct on-curve keys excluding zero and the authority. Registration assumes the owner checked key possession. A preexisting frame cannot be initialized again.
 
 ### `recover_identity`
 
-Accounts: `freeze_frame` (writable PDA), `recovery_authority` (signer), and `system_program` if account growth is needed.
+Accounts: `freeze_frame` (writable PDA) and `recovery_authority` (signer). The destination digest must be nonzero. Destination key possession remains unchecked.
 
 Arguments:
 
@@ -93,19 +92,18 @@ The program must enforce atomically:
 ## 6. Stable errors
 
 ```text
-InvalidVersion
 InvalidQid
 InvalidCutoff
 InvalidKeySet
-AlreadyInitialized
-NotFrozen
+InvalidVersion
+AlreadyRecovered
 CutoffNotReached
 UnknownRecoveryKey
-UnsupportedScheme
 StateCommitmentMismatch
+InvalidIdentity
+UnsupportedScheme
 InvalidRecoveryProof
-AlreadyRecovered
-ProofTooLarge
+VerifierUnavailable
 ```
 
 ## 7. Recovery event

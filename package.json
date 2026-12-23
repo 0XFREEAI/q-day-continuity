@@ -13,6 +13,7 @@
   "homepage": "https://github.com/0XFREEAI/q-day-continuity#readme",
   "keywords": ["solana", "post-quantum", "pqc", "ml-dsa", "falcon", "xmss", "wallet-recovery", "crypto-agility"],
   "type": "module",
+  "files": ["src", "docs", "SECURITY.md", "CHANGELOG.md"],
   "exports": {
     ".": {
       "types": "./src/index.d.ts",
