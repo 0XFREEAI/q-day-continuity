@@ -10,7 +10,8 @@ import sys
 
 
 def configure():
-    if socket.if_nameindex() != [(1, "lo")]:
+    resume = sys.argv[1:] == ["primary", "--resume"]
+    if [n for _, n in socket.if_nameindex()] != (["lo", "qday0"] if resume else ["lo"]):
         raise RuntimeError("Use a fresh loopback-only network namespace")
     local, remote = ("10.77.45.1", "10.77.45.2")
     if sys.argv[1] == "secondary":
@@ -19,17 +20,24 @@ def configure():
         raise ValueError("Expected primary or secondary")
     fd = os.open("/dev/net/tun", os.O_RDWR)
     fcntl.ioctl(fd, 0x400454CA, struct.pack("16sH", b"qday0", 0x1001))
+    if sys.argv[1:] == ["primary", "--persist"]:
+        # Preserve local binding while the secondary VM and SSH stream are down.
+        fcntl.ioctl(fd, 0x400454CB, 1)
     for args in (["link", "set", "lo", "up"],
                  ["addr", "add", local, "peer", remote + "/32", "dev", "qday0"],
                  ["link", "set", "qday0", "mtu", "1500", "up"]):
-        subprocess.run(["ip", *args], check=True)
+        if not resume or args[0] != "addr":
+            subprocess.run(["ip", *args], check=True)
     if subprocess.check_output(["ip", "route", "show", "default"]):
         raise RuntimeError("Unexpected external route")
     return fd, ipaddress.ip_address(local).packed, ipaddress.ip_address(remote).packed
 
 
-def send(fd, data):
+def send(fd, data, timeout=15):
     while data:
+        # A terminated guest may leave its SSH wrapper blocked on a full pipe.
+        if not select.select([], [fd], [], timeout)[1]:
+            raise TimeoutError("Private link stopped draining")
         n = os.write(fd, data)
         if n <= 0:
             raise EOFError()

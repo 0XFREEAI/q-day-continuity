@@ -18,7 +18,13 @@ def summarize(traffic, recovery, lines):
     slot = r["recoverySlot"]
     check(t["startSlot"] <= r["lockSlot"] <= r["before"] < slot
           <= r["paidSlot"] <= t["endSlot"], "outside traffic or outage")
-    check(r["lock_vault"]["node"] == 2 and r["recover_vault"]["node"] == 3
+    host = r.get("fault") == "secondary-vm"
+    if host:
+        check(t["cadence"] == "steady" and t["batchSize"] == 18 and len(t["starts"]) == 900
+              and t["count"] == 16200 and not t["errors"] and max(abs(v-i*100) for i, v in enumerate(t["starts"])) < 100
+              and t["start"] < r["requested"] <= r["down"] < r["finalizedOffline"]
+              < t["start"] + 90000 <= r["restart"], "missed steady load or VM outage")
+    check(r["lock_vault"]["node"] == 2 and r["recover_vault"]["node"] == (1 if host else 3)
           and r["down"] <= r["switched"] <= r["recover_vault"]["at"]
           <= r["restart"] < r["resolved"], "invalid failover sequence")
     check(len(r["views"]) == 4 and all(v == r["views"][0] for v in r["views"])
@@ -38,16 +44,30 @@ def summarize(traffic, recovery, lines):
                 count, number = map(int, match.groups())
                 if t["startSlot"] <= number <= t["endSlot"]:
                     retries[number] = count
-    offline = [s for s in costs if r["before"] < s <= r["paidSlot"] and t["slots"].get(str(s), 0)]
+    lower = r["before"]
+    if host:
+        # Only count slots at or after the payout proven finalized during VM shutdown.
+        lower = slot - 1
+    upper = t["endSlot"] if host else r["paidSlot"]
+    offline = [s for s in costs if lower < s <= upper and t["slots"].get(str(s), 0)]
     heavy = [s for s in offline if costs[s] >= 90000000]
     check(heavy and slot in costs, "no high-cost blocks with finalized traffic during outage")
-    return dict(genesis=r["genesis"], signature=r["recover_vault"]["sig"], payoutSlot=slot,
+    result = dict(genesis=r["genesis"], signature=r["recover_vault"]["sig"], payoutSlot=slot,
                 payoutBlockCost=costs[slot], payoutBlockLoad=t["slots"].get(str(slot), 0),
                 peakBlockCost=max(costs.values()), blocksAbove90M=sum(v >= 90000000 for v in costs.values()),
                 loadedOutageBlocks=len(offline), highCostOutageSlots=sorted(heavy),
                 validatorZeroRetryableAttempts=sum(retries.values()),
                 switchMs=r["switched"]-r["down"], reconcileMs=r["resolved"]-r["down"],
                 traffic=t["stats"])
+    if host:
+        result.update(
+            submitted=t["count"], durationMs=t["elapsed"],
+            maxBatchOffsetMs=max(abs(v-i*100) for i, v in enumerate(t["starts"])),
+            landedAfterEndSlot=sum(v for s, v in t["slots"].items() if int(s)>t["endSlot"]),
+            shutdownRequestToConfirmationMs=r["down"]-r["requested"],
+            confirmationToFinalizedObservationMs=r["finalizedOffline"]-r["down"],
+            restartRequestToReconciliationMs=r["resolved"]-r["restart"])
+    return result
 
 
 def verify_receipt(r, t, receipt, signatures):
@@ -65,6 +85,15 @@ if __name__ == "__main__":
     def read(name):
         return json.loads(Path(name + ".json").read_text())
     traffic, recovery = read("traffic"), read("recovery")
+    if recovery.get("fault") == "secondary-vm":
+        proof = read("offline")
+        roots = dict(proof["roots"])
+        ids = recovery["identities"]
+        check(proof["slot"] == recovery["recoverySlot"] and proof["error"] is None
+              and recovery["down"] < proof["time"] < recovery["restart"]
+              and roots[ids[3]] < proof["slot"] < min(roots[k] for k in ids[:3])
+              and len(re.findall(r"^qday452\s+Stopped\b", Path("power.log").read_text(), re.M)) == 2,
+              "missing host shutdown evidence")
     verify_receipt(recovery, traffic, read("receipt"), read("traffic-ids"))
     with Path("../v0.log").open(errors="replace") as log:
         result = summarize(traffic, recovery, log)

@@ -47,8 +47,11 @@ contention during Token-2022 recovery. The [four-validator drill](multi-validato
 tests synthetic traffic and RPC failover. The [two-host Agave drill](two-host.md)
 verified actual vault recovery through the remote validator after stopping
 one of four voting processes. [Local escalation](local-escalation.md)
-recorded both outages. Loss of an entire host, independent production builds,
-external paging and production-specific recovery targets remain open.
+recorded both outages. A [secondary VM shutdown](host-outage.md) tested
+recovery at 180 submitted TPS with 75% of the private stake surviving on
+one laptop. That laptop remains a single point of failure. Independent
+regional infrastructure, automatic host rejoin, production builds, external
+paging and production-specific recovery targets remain open.
 
 ## Evidence required for release
 

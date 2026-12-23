@@ -13,13 +13,17 @@ export const hosts=["10.77.45.1","10.77.45.1","10.77.45.1","10.77.45.2"];
 export const endpoints=hosts.map((h,i)=>"http://"+h+":"+(18899+10*i));
 export const nodes=endpoints.map(url=>new Connection(url,{commitment:"confirmed",
   disableRetryOnRateLimit:true,fetch:(u,o)=>fetch(u,{...o,signal:AbortSignal.timeout(7000)})}));
-export async function guard(){
+export function isolation(){
   const ifaces=networkInterfaces();
   assert.deepEqual(Object.keys(ifaces).sort(),["lo","qday0"]);
   assert.ok(ifaces.qday0.some(n=>n.address===hosts[0]));
   assert.equal(execFileSync("ip",["route","show","default"],{encoding:"utf8"}).trim(),"");
   const genesis=process.env.PRIVATE_GENESIS;
   assert.ok(genesis&&!(["EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG","5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d","4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY"].includes(genesis)));
+  return genesis;
+}
+export async function guard(){
+  const genesis=isolation();
   const identities=await Promise.all(nodes.map(async rpc=>{
     assert.equal(await rpc.getGenesisHash(),genesis);
     assert.equal((await rpc.getVersion())["solana-core"],"4.5.2");

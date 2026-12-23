@@ -6,7 +6,8 @@ import {fileURLToPath} from "node:url";
 import http from "node:http";
 import net from "node:net";
 import {setTimeout as wait} from "node:timers/promises";
-import {guard,nodes,endpoints,hosts,Transaction,program,sha,PublicKey} from "./lab.mjs";
+import {guard,nodes,endpoints,hosts,Transaction,program,sha} from "./lab.mjs";
+import {rejoin} from "./rejoin.mjs";
 import {receive} from "../incident.mjs";
 
 async function until(check,ms=120000){
@@ -20,22 +21,34 @@ async function until(check,ms=120000){
 }
 const report=await guard();
 const signal=file=>writeFileSync(file,"",{flag:"wx"});
+assert.ok(!existsSync("recovery.json")&&!existsSync("traffic.stop"));
+signal("client.started");
 const record=()=>writeFileSync("recovery.json",JSON.stringify(report,null,2));
-const alert=state=>receive("inbox","validator-2",state,Date.now(),8000);
+const host=process.env.LAB_HOST_FAILURE==="1";
+const backup=host?1:3;
+const alert=state=>receive("inbox",host?"host-3":"validator-2",state,Date.now(),8000);
 let target=2,failed,timer;
 async function cut(){
   assert.equal(target,2);
   assert.ok(report.lock_vault);
   report.before=await nodes[2].getSlot();
-  signal("../pause2");
-  await until(()=>existsSync("../offline2"),15000);
-  await assert.rejects(nodes[2].getVersion(),e=>e.cause?.code==="ECONNREFUSED");
+  if(host){
+    report.fault="secondary-vm";
+    report.requested=Date.now();
+    signal("stop.request");
+    await until(()=>existsSync("vm.off"),60000);
+    await assert.rejects(nodes[3].getVersion());
+  }else{
+    signal("../pause2");
+    await until(()=>existsSync("../offline2"),15000);
+    await assert.rejects(nodes[2].getVersion(),e=>e.cause?.code==="ECONNREFUSED");
+  }
   report.down=Date.now();
   alert("unavailable");
   timer=setInterval(()=>alert("unavailable"),2000);
-  assert.equal(await nodes[3].getGenesisHash(),report.genesis);
-  await until(async()=>await nodes[3].getSlot()>=report.before,20000);
-  target=3;
+  assert.equal(await nodes[backup].getGenesisHash(),report.genesis);
+  await until(async()=>await nodes[backup].getSlot()>=report.before,20000);
+  target=backup;
   report.switched=Date.now();
   record();
 }
@@ -58,7 +71,7 @@ const relay=http.createServer(async(req,res)=>{
           report[name]={node,sig:result.result,keys:ix.keys.map(k=>String(k.pubkey)),at:Date.now()};
           record();
         }else if(data.includes("CutoffNotReached")) await cut();
-        else if(node===3&&data.includes("InvalidRecoveryProof")) report.substitutionRejected=true;
+        else if(node===backup&&data.includes("InvalidRecoveryProof")) report.substitutionRejected=true;
       }
     }
     res.writeHead(reply.status,{"content-type":"application/json"}).end(data);
@@ -80,9 +93,29 @@ try{
   if(failed) throw failed;
   assert.equal(code,0);
   assert.equal(report.lock_vault.node,2);
-  assert.equal(report.recover_vault.node,3);
-  assert.ok(existsSync("../offline2"));
-  report.paidSlot=await nodes[3].getSlot();
+  assert.equal(report.recover_vault.node,backup);
+  assert.ok(existsSync(host?"vm.off":"../offline2"));
+  report.paidSlot=await nodes[backup].getSlot();
+  if(host){
+    await until(async()=>!!await nodes[0].getTransaction(report.recover_vault.sig,
+      {commitment:"finalized",maxSupportedTransactionVersion:0}));
+    report.finalizedOffline=Date.now();
+    const payout=await nodes[0].getTransaction(report.recover_vault.sig,
+      {commitment:"finalized",maxSupportedTransactionVersion:0});
+    assert.equal(payout.meta.err,null);
+    await until(async()=>{
+      const votes=await nodes[0].getVoteAccounts();
+      const roots=votes.current.concat(votes.delinquent).map(v=>[v.nodePubkey,v.rootSlot]);
+      if(roots.filter(([,s])=>s>payout.slot).length!==3) return false;
+      writeFileSync("offline.json",JSON.stringify({time:Date.now(),slot:payout.slot,
+        error:payout.meta.err,units:payout.meta.computeUnitsConsumed,roots}),{flag:"wx"});
+      return true;
+    },15000);
+    record();
+    await until(()=>existsSync("traffic-window.json"));
+    await assert.rejects(nodes[3].getVersion());
+    signal("restart.request");
+  }
   report.restart=Date.now();
   record();
 }finally{
@@ -110,25 +143,4 @@ report.lockSlot=locked.slot;
 report.recoverySlot=payout.slot;
 report.computeUnits=payout.meta.computeUnitsConsumed;
 record();
-async function roots(){
-  const {current}=await rpc.getVoteAccounts();
-  return report.identities.map(k=>current.find(v=>v.nodePubkey===k)?.rootSlot||0);
-}
-await until(async()=>Math.min(...await roots())>payout.slot);
-report.roots=await roots();
-await until(async()=>(await roots()).every((r,i)=>r>report.roots[i]));
-report.advanced=await roots();
-assert.deepEqual(await guard(),{genesis:report.genesis,identities:report.identities});
-report.views=await Promise.all(nodes.map(async n=>{
-  const block=await n.getBlock(payout.slot,{commitment:"finalized",transactionDetails:"none",rewards:false});
-  const accounts=await n.getMultipleAccountsInfo([frame,destination,token].map(k=>new PublicKey(k)),"finalized");
-  assert.equal(accounts[1].lamports,1000000);
-  assert.equal(accounts[2].data.readBigUInt64LE(64),100n);
-  assert.equal(String(new PublicKey(accounts[2].data.subarray(32,64))),destination);
-  return {block:block.blockhash,state:accounts.map(a=>[sha(a.data),a.lamports,String(a.owner)])};
-}));
-for(const view of report.views) assert.deepEqual(view,report.views[0]);
-alert("healthy");
-report.resolved=Date.now();
-record();
-console.log("Finalized and reconciled",sig,payout.slot);
+await rejoin(report);
