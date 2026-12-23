@@ -105,3 +105,31 @@ pause or timelock bypass. A rollback requires another governed upgrade,
 reviewed for compatibility with all live account layouts. It cannot undo
 a payout. If quorum is lost, halt releases and follow the approved custody
 recovery process. Never substitute a single emergency signer.
+
+## Detect finalized account changes
+
+Configure two independently operated HTTPS endpoints in QDAY_RPC_A and
+QDAY_RPC_B. Prepare a JSON object with the expected cluster genesis hash
+in `genesis` and up to 50 public account addresses in `addresses`. Include
+the program, ProgramData, multisig, open proposals and recovery frames.
+Keep the approved watchlist and pins outside the deployment host.
+
+```sh
+node ops/watch-accounts.mjs preview watchlist.json > candidate.json
+node ops/watch-accounts.mjs check approved.json "$APPROVED_SHA256"
+```
+
+Preview requires agreement across both providers. Have operators match
+the candidate against the signed deployment records and decoded accounts
+before saving approved.json and pinning its exact file hash separately.
+Never replace an approved baseline automatically. Treat exit 2 as a
+change or freshness alert, exit 1 as unavailable evidence, and a timeout
+or missing check as an outage. Route nonzero results to the incident lead.
+Use a trusted synchronized system clock. This first-pass monitor flags
+clock skew above 90 seconds and provider lag above 64 slots.
+
+The comparison covers owner, executable status and account data. It does
+not track lamport balances, intervening changes, newly created addresses
+or missing list entries. Pair with continuous transaction monitoring and
+out-of-band paging. This utility is a one-shot check and does not install
+an alert service. Test the pager and escalation roster before deposits.

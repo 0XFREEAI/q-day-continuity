@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {evaluate} from "./watch-accounts.mjs";
+const plan={genesis:"test",minSlot:30,accounts:{vault:"a",policy:"b"}};
+const ok={genesis:"test",slot:40,utc:200,accounts:{...plan.accounts}};
+const check=patch=>evaluate(plan,[ok,{...ok,...patch}],200);
+assert.deepEqual(check({}),[]);
+assert.deepEqual(check({accounts:{vault:"a"}}),["policy"]);
+assert.deepEqual(check({accounts:{vault:"c",policy:"b"}}),["vault"]);
+assert.deepEqual(check({slot:29}),["slot"]);
+assert.deepEqual(check({utc:100}),["clock"]);
+assert.deepEqual(check({slot:130}),["provider lag"]);
+assert.deepEqual(check({genesis:"wrong"}),["cluster"]);
+assert.throws(()=>evaluate(plan,[ok],200));
+console.log("Account monitor checks passed");

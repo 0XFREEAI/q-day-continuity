@@ -42,6 +42,10 @@ and 48-hour delay have not been approved or provisioned.
   The guardian roster is fixed. Key shares and private keys are never split
   or backed up by this program.
 
+The [private validator run](private-cluster.md) exercised scheduler
+contention during Token-2022 recovery. Multi-validator behavior,
+independent builds and production-specific recovery targets remain open.
+
 ## Evidence required for release
 
 | Area | Blocking evidence or decision |

@@ -44,8 +44,14 @@ jobs:
           node --check expiry.mjs
           node check-production.mjs
           node ../ops/check-handoff.mjs
+          node ../ops/check-watch.mjs
           node --check ../ops/pressure.mjs
           node --check ../ops/region.mjs
+          node --check ../ops/validator-load.mjs
+          node --check ../ops/check-load.mjs
+          bash -n ../ops/private-cluster.sh
+          cargo fmt --manifest-path ../ops/private-load/Cargo.toml -- --check
+          python3 -m py_compile ../ops/slot-report.py
           node check-submit.mjs
           export QDAY_DRILL_DIR="$(mktemp -d)"
           export QDAY_BACKUP_DIR="$(mktemp -d)"
