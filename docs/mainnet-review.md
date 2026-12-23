@@ -53,8 +53,9 @@ one laptop. A subsequent [three-machine run](routed-cluster.md) verified
 automatic secondary VM restart and ledger reconciliation. The
 [dual-router test](hub-failure.md) verified probe-based detection,
 standby forwarding and a real payout before the primary recovered.
-The laptop still hosts both routing namespaces and half the stake.
-Independent physical paths, four independent hosts, regional signing,
+In that run the laptop hosted both routing namespaces and half the stake.
+The [four-host drill](four-host.md) uses one voter per host and a shared VPS gateway.
+Independent physical paths, regional signing,
 release builds, external paging, load delivery targets and production
 failure detection still require evidence.
 

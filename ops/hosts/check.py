@@ -1,5 +1,7 @@
 """Small deterministic regression checks. No network or keys."""
 from copy import deepcopy
+from pathlib import Path
+import runpy
 import os
 from link import send, allowed, RepairLimit
 from unittest.mock import patch
@@ -121,3 +123,22 @@ for case in (dict(errors=1), dict(starts=[0]*900), dict(batchSize=20), dict(cade
     except ValueError:
         continue
     raise AssertionError("invalid steady traffic accepted")
+
+verify = runpy.run_path(str(Path(__file__).with_name("verify-isolation.py")))["verify"]
+isolated = dict(host, fault="laptop-isolation", substitutionRejected=True)
+event = dict(genesis="fixture", detected=8, misses=[6,7,8])
+restored = dict(genesis="fixture", restart=91000)
+proof = dict(time=18, error=None, slot=6, roots=list(zip("abcd", [7,7,3,7])))
+down = dict(ifname="qday0", ifindex=3, flags=[], operstate="DOWN",
+            stats64=dict(rx=dict(packets=1), tx=dict(packets=1)))
+link = [6, [down], [deepcopy(down)], 65006, [dict(down,flags=["UP"])]]
+verify(isolated,event,restored,proof,link)
+changed = deepcopy(link)
+changed[2][0]["stats64"]["rx"]["packets"] += 1
+for history, offline in [(changed, proof), (link,dict(proof,time=66000)),
+                         (link,dict(proof,roots=list(zip("abcd",[7,3,7,7]))))]:
+    try:
+        verify(isolated,event,restored,offline,history)
+    except ValueError:
+        continue
+    raise AssertionError("unproven laptop isolation accepted")

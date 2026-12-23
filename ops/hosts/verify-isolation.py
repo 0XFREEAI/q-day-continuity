@@ -14,6 +14,7 @@ def verify(r, event, restored, proof, link):
     check(r["fault"] == "laptop-isolation" and
           event["genesis"] == restored["genesis"] == r["genesis"], "wrong experiment")
     check(end-start >= 65000 and first == last and len(first) == len(up) == 1 and
+          all(first[0]["stats64"][direction]["packets"] > 0 for direction in ("rx","tx")) and
           first[0]["ifname"] == up[0]["ifname"] == "qday0" and
           first[0]["ifindex"] == up[0]["ifindex"] and
           first[0]["operstate"] == "DOWN" and "UP" not in first[0]["flags"] and
@@ -22,7 +23,8 @@ def verify(r, event, restored, proof, link):
     check(len(misses) == 3 and misses[0] < misses[1] < misses[2] <= event["detected"]
           and r["down"] == event["detected"] and r["restart"] == restored["restart"],
           "unexpected probe history")
-    check(r["requested"] <= start <= r["down"] <= r["switched"] <= r["recover_vault"]["at"]
+    check(r["substitutionRejected"] is True and
+          r["requested"] <= start <= r["down"] <= r["switched"] <= r["recover_vault"]["at"]
           < r["finalizedOffline"] <= proof["time"] < end <= r["restart"] < r["resolved"],
           "payout outside isolation")
     roots = dict(proof["roots"])
