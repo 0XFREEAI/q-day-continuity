@@ -43,6 +43,7 @@ jobs:
           npm audit --audit-level=high
           node --check expiry.mjs
           node check-production.mjs
+          node ../ops/check-handoff.mjs
           node check-submit.mjs
           export QDAY_DRILL_DIR="$(mktemp -d)"
           export QDAY_BACKUP_DIR="$(mktemp -d)"

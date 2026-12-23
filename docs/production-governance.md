@@ -76,6 +76,27 @@ program first. Reject unknown instructions or signer changes. Verify the
 finalized loader authority and binary from two providers before deposits.
 Archive approval receipts and transaction IDs.
 
+After the initial transfer and before any multisig transaction, use the
+same signed plan, artifacts and two independent HTTPS RPCs as above.
+
+```sh
+node ops/handoff.mjs plan.json vault.so audit.pdf runbook.pdf signatures.json
+```
+
+Archive the JSON output only on a zero exit. Each provider must return
+the expected finalized program, derived ProgramData account and unused
+multisig configuration in one snapshot. The loader must identify the
+derived vault as upgrade authority. The deployed ELF must match the
+reviewed bytes exactly with only zero padding allowed. Compare the
+reported deployment slot against the deployment receipt separately.
+Different hostnames alone cannot establish provider independence.
+This check applies only to the initial handoff and cannot authorize deposits.
+
+For a read-only check of the loader and byte comparison on the existing
+devnet vault, run `node ops/check-handoff.mjs --devnet devnet-only.so`.
+This fixture uses a different multisig from the 48-hour memo rehearsal
+and skips the production plan and initial configuration checks.
+
 Monitor every proposal, config change, loader write, recovery vote and
 veto. Page the incident lead immediately on unexpected changes. Suspend
 new integrations and deposits at the client layer, preserve finalized
