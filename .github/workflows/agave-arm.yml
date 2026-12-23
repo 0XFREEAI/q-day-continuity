@@ -1,0 +1,38 @@
+name: Build isolated drill validator for Linux ARM64
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: anza-xyz/agave
+          ref: cc3309b573fc46ea7e5beece3bcfb2b455cf3599
+          persist-credentials: false
+      - name: Prepare pinned Agave 4.5.2 build
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(git rev-parse HEAD)" = cc3309b573fc46ea7e5beece3bcfb2b455cf3599
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang libclang-dev libudev-dev cmake protobuf-compiler libprotobuf-dev libssl-dev pkg-config
+          rustup toolchain install 1.99.1 --profile minimal
+      - name: Compile the full voting validator
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_NET_RETRY: '5'
+        run: |
+          cargo +1.99.1 build --release --locked --bin agave-validator
+          cd target/release
+          ./agave-validator --version
+          sha256sum agave-validator > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agave-4.5.2-arm
+          retention-days: 1
+          path: |
+            target/release/agave-validator
+            target/release/SHA256SUMS
