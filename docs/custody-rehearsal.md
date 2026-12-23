@@ -1,5 +1,8 @@
 # Devnet custody rehearsal
 
+See the [operator drill](operator-drill.md) for roster preparation,
+removable media handling, hosted signing and local queue saturation.
+
 The exercise used disposable test assets and the isolated Squads address
 `K7ohxabTREaDVu13LGobMGpbAQC81r4eWJ3eMbPfTXQ`. No mainnet accounts were
 created. The active devnet program retains the original 2-of-3 authority.
