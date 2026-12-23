@@ -82,6 +82,7 @@ account, and data intent but does not sign or submit a transaction.
 - `src/solana.js` — deterministic instruction plans for a future web3/Anchor adapter.
 - `src/index.d.ts` — public TypeScript declarations.
 - `docs/protocol.md` — protocol object model and threat model.
+- `docs/on-chain-spec-v1.md` — proposed Solana account layout, ABI, invariants, and errors.
 - `test/` — deterministic behavior tests.
 
 ## Roadmap

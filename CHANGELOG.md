@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added the v1 on-chain specification covering the Freeze-Frame account, PDA seeds, instruction ABI, invariants, errors, and recovery event.
+
 ## 0.1.0 — 2026-12-23
 
 - Added stable qID derivation.
