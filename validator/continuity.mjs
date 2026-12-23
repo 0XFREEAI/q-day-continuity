@@ -76,6 +76,13 @@ try{
     await wait(Math.max(1500,3500-(Date.now()-t)));
   }
 }finally{clearInterval(timer);}
+// Stop arrivals before draining the last group against a fresh snapshot.
+if(pending && previous>=0){
+  await read(previous);
+  stats.served+=pending;
+  stats.cycles++;
+  pending=0;
+}
 console.log(JSON.stringify({elapsedMs:Date.now()-start,slot,maxGap,calls,headers,pending,...stats}));
 assert.equal(stats.served+pending+stats.dropped,stats.requested);
 assert.ok(stats.served>stats.requested*0.95 && maxGap<20000);
