@@ -14,6 +14,9 @@ const excluded=new Set([PublicKey.default.toString(),squads.toString(),loader.to
   "4boo1mioUueZ1yaHWn572Kut4YxeozhYDKx9zzgVKVUL","22D8XUjSGnsURUD1Wj5mugfDy4Kw3cYKXJRwoikziiDH",
   "GN75xFXi7LXGDmrGRZziA1TgoD1rp5gGENHaCHUpP9jF"]);
 const sha=b=>createHash("sha256").update(b).digest("hex");
+const rehearsal=JSON.parse(readFileSync(new URL("../governance/devnet-evidence.json",import.meta.url)));
+for(const id of [rehearsal.create,rehearsal.address,rehearsal.vault,...rehearsal.members,
+  "3qGo8wjDP4dWeVzCEaUpRHmNiHWMhSGoEKM7SFH2BXup"]) excluded.add(id);
 export function inspect(plan,artifacts,now=Date.now()){
   assert.equal(plan.genesis,mainnet);
   assert.ok(Array.isArray(plan.members) && plan.members.length>=3);

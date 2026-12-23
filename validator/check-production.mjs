@@ -18,6 +18,8 @@ const plan={...template,program:program.toString(),members:members.map(k=>k.id.t
   commit:"a".repeat(40),expiresAt:Math.floor(Date.now()/1000)+3600,elfSha256:sha(artifacts.elf),
   auditSha256:sha(artifacts.audit),runbookSha256:sha(artifacts.runbook)};
 inspect(plan,artifacts);
+const rehearsal=JSON.parse(readFileSync(new URL("../governance/devnet-evidence.json",import.meta.url)));
+assert.throws(()=>inspect({...plan,members:rehearsal.members},artifacts),/devnet identity/);
 assert.throws(()=>inspect(template,artifacts));
 for(const patch of [{members:Array(5).fill(plan.members[0])},{threshold:2},{delaySeconds:20},{expiresAt:0},
   {program:"8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn"},{genesis:"devnet"},{elfSha256:""}])

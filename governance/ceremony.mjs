@@ -9,8 +9,9 @@ import {Connection,Keypair,PublicKey,Transaction,TransactionInstruction,Transact
 const genesis="EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 const payer=new PublicKey("J5hCvJYebSXApHneXXyXq2pxzANnizUedH4Ae9jUUKBp");
 const memo=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const connection=new Connection("https://api.devnet.solana.com","confirmed");
 const mode=process.argv[2];
+const evidence=JSON.parse(readFileSync(new URL("./devnet-evidence.json",import.meta.url)));
+const connection=new Connection("https://api.devnet.solana.com",mode==="verify"?"finalized":"confirmed");
 assert.equal(await connection.getGenesisHash(),genesis);
 const rpcHint=async()=>{
   const r=await fetch("https://solana-devnet.api.onfinality.io/public",{method:"POST",
@@ -19,7 +20,7 @@ const rpcHint=async()=>{
   assert.equal((await r.json()).result,genesis);
   return r.headers.get("x-continent")||"unknown";
 };
-const members=process.env.QDAY_ROSTER.split(",").map(x=>new PublicKey(x));
+const members=(mode==="verify"?evidence.members:process.env.QDAY_ROSTER.split(",")).map(x=>new PublicKey(x));
 assert.equal(new Set(members.map(k=>k.toString())).size,5);
 assert.equal(members.length,5);
 assert.ok(members.every(k=>PublicKey.isOnCurve(k)&&!payer.equals(k)));
@@ -71,7 +72,7 @@ if(mode==="remote"){
   console.log("local hint",await rpcHint());
 }else{
   assert.ok(["vote","verify"].includes(mode));
-  const multisigPda=new PublicKey(process.argv[3]);
+  const multisigPda=new PublicKey(mode==="verify"?evidence.address:process.argv[3]);
   const cfg=await s.accounts.Multisig.fromAccountAddress(connection,multisigPda);
   assert.equal(cfg.threshold,3);
   assert.equal(cfg.timeLock,172800);
@@ -80,6 +81,24 @@ if(mode==="remote"){
   for(const key of members) assert.ok(cfg.members.some(m=>m.key.equals(key)&&m.permissions.mask===7));
   const transactionIndex=1n;
   const [vault]=s.getVaultPda({multisigPda,index:0});
+  if(mode==="verify"){
+    assert.equal(vault.toString(),evidence.vault);
+    const record=await connection.getTransaction(evidence.tx,{commitment:"finalized",maxSupportedTransactionVersion:0});
+    assert.equal(record.meta.err,null);
+    const actual=Transaction.populate(record.transaction.message,record.transaction.signatures);
+    const remote=new PublicKey(evidence.create);
+    const expected=build(remote,evidence.blockhash);
+    assert.ok(expected.multisigPda.equals(multisigPda));
+    assert.deepEqual(actual.serializeMessage(),expected.tx.serializeMessage());
+    assert.ok(actual.verifySignatures());
+    assert.equal(actual.signatures.length,3);
+    assert.equal(actual.signatures.find(x=>x.publicKey.equals(remote)).signature.toString("base64"),evidence.signature);
+    const frame=await connection.getAccountInfo(new PublicKey(evidence.frame));
+    assert.equal(frame.owner.toString(),"8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn");
+    assert.equal(frame.data.subarray(48,80).toString("hex"),evidence.pq);
+    assert.equal(frame.data[208],1);
+    console.log("Creation and recovery slots",record.slot,frame.data.readBigUInt64LE(176));
+  }
   const [proposal]=s.getProposalPda({multisigPda,transactionIndex});
   const [staged]=s.getTransactionPda({multisigPda,index:transactionIndex});
   const state=()=>s.accounts.Proposal.fromAccountAddress(connection,proposal);
@@ -126,6 +145,7 @@ if(mode==="remote"){
   const vote=await state();
   assert.equal(vote.status.__kind,"Approved");
   assert.deepEqual(vote.approved.map(k=>k.toString()).sort(),members.slice(0,3).map(k=>k.toString()).sort());
+  console.log("Earliest execution by chain clock",new Date((Number(vote.status.timestamp)+cfg.timeLock)*1000).toISOString());
   console.log({multisig:multisigPda.toString(),vault:vault.toString(),proposal:proposal.toString(),
     approved:vote.approved.length,timeLock:cfg.timeLock,status:vote.status.__kind});
 }

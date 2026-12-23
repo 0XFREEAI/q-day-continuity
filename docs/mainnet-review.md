@@ -3,6 +3,11 @@
 **Decision — keep mainnet disabled.** The evidence covers development
 fixtures. No independent cryptographic or custody audit has been supplied.
 
+The [custody rehearsal](custody-rehearsal.md) verified encrypted fixture
+restoration, two signing hosts and an isolated 3-of-5 policy. Physical
+media recovery, independent custody, verified regional signer placement
+and execution after the full production-length delay remain open.
+
 See the [audit brief](audit-brief.md), [initial governance ceremony](production-governance.md)
 and [devnet recovery results](resilience.md). The proposed 3-of-5 policy
 and 48-hour delay have not been approved or provisioned.

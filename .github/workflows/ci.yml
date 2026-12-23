@@ -35,6 +35,7 @@ jobs:
       - run: node --check validator/verify-vault.mjs
       - run: node --check validator/verify-governance.mjs
       - run: node --check governance/drill.mjs
+      - run: node --check governance/ceremony.mjs
       - run: node --check validator/funded.mjs
       - working-directory: validator
         run: |
@@ -43,6 +44,10 @@ jobs:
           node --check expiry.mjs
           node check-production.mjs
           node check-submit.mjs
+          export QDAY_DRILL_DIR="$(mktemp -d)"
+          export QDAY_BACKUP_DIR="$(mktemp -d)"
+          node restore.mjs prepare
+          node restore.mjs verify
       - working-directory: governance
         run: |
           npm ci --ignore-scripts

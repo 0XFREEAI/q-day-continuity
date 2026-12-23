@@ -31,6 +31,8 @@ The [audit brief](docs/audit-brief.md), [governance ceremony](docs/production-go
 and [recovery drill](docs/resilience.md) document the current evidence and limitations.
 See the [public RPC drills](docs/public-rpc.md) for regional checkpoint
 handoff, rate limits and secondary payout verification.
+The [custody rehearsal](docs/custody-rehearsal.md) covers encrypted test
+backup recovery and a separate 3-of-5 devnet multisig.
 
 ### Lost-key vault on devnet
 

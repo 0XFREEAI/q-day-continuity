@@ -4,6 +4,8 @@ Status is draft. The example proposes three of five signers and a 48-hour
 timelock. Operators must review these choices. No mainnet identity has been
 allocated. The current ELF is devnet-only. The preflight reads public data
 and cannot deploy, transfer authority or approve an upgrade.
+See the [separate devnet rehearsal](custody-rehearsal.md) for the tested
+threshold and delay. Its addresses are excluded from production.
 
 ## Before collecting signatures
 
