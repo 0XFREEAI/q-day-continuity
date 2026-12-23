@@ -9,13 +9,14 @@ export const {Connection,PublicKey,Transaction,Keypair,TransactionInstruction,Co
 export const sha=data=>createHash("sha256").update(data).digest("hex");
 export const program=new PublicKey("8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn");
 export const load=new PublicKey("HKNVMQ85RvZbXxZhKoCzrJ7oTJpEsndzrbQCsDX3bmuq");
-export const hosts=["10.77.45.1","10.77.45.1","10.77.45.1","10.77.45.2"];
+const routed=process.env.LAB_ROUTED==="1";
+export const hosts=["10.77.45.1",routed?"10.77.45.3":"10.77.45.1",routed?"10.77.45.4":"10.77.45.1","10.77.45.2"];
 export const endpoints=hosts.map((h,i)=>"http://"+h+":"+(18899+10*i));
 export const nodes=endpoints.map(url=>new Connection(url,{commitment:"confirmed",
   disableRetryOnRateLimit:true,fetch:(u,o)=>fetch(u,{...o,signal:AbortSignal.timeout(7000)})}));
 export function isolation(){
   const ifaces=networkInterfaces();
-  assert.deepEqual(Object.keys(ifaces).sort(),["lo","qday0"]);
+  assert.deepEqual(Object.keys(ifaces).sort(),routed?["lo","qday0","qday1","qday2"]:["lo","qday0"]);
   assert.ok(ifaces.qday0.some(n=>n.address===hosts[0]));
   assert.equal(execFileSync("ip",["route","show","default"],{encoding:"utf8"}).trim(),"");
   const genesis=process.env.PRIVATE_GENESIS;

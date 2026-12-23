@@ -13,6 +13,17 @@ if(import.meta.main){
 }
 
 export async function rejoin(report){
+  // Node omits the disconnected TUN from networkInterfaces during reboot.
+  // Wait for the controller before checking the full topology or using RPC.
+  if(report.fault==="secondary-vm"){
+    const deadline=Date.now()+180000;
+    while(true){
+      try{isolation();break;}catch(err){
+        if(Date.now()>=deadline) throw err;
+        await wait(1000);
+      }
+    }
+  }
   assert.equal(report.genesis,isolation());
   assert.ok(!report.resolved&&report.recoverySlot>0);
   const rpc=nodes[0];

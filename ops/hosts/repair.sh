@@ -3,12 +3,16 @@
 set -euo pipefail
 umask 077
 [[ "$1" =~ ^r[0-9]+$ && -f "$1/vm.off" && -f "$1/offline.json" ]]
-[[ -z "$(ip route show default)" && $(ip -o link show | wc -l) == 2 ]]
+expected=2
+if [[ ${LAB_ROUTED:-0} == 1 ]]; then expected=4; fi
+[[ -z "$(ip route show default)" && $(ip -o link show | wc -l) == "$expected" ]]
 ip -4 -o addr show qday0 | grep -F 'inet 10.77.45.1 peer 10.77.45.2/32'
 case "$2" in
   start)
     for i in 0 1 2; do
-      grep -Fq "serve_repair: UdpSocket { addr: 10.77.45.1:$((8007+i*200))," "v$i.log"
+      addr=1
+      if [[ ${LAB_ROUTED:-0} == 1 && $i != 0 ]]; then addr=$((i+2)); fi
+      grep -Fq "serve_repair: UdpSocket { addr: 10.77.45.$addr:$((8007+i*200))," "v$i.log"
     done
     tc qdisc add dev qday0 ingress
     touch "$1/repair.active"

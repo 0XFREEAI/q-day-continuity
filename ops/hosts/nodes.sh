@@ -6,13 +6,18 @@ ulimit -n 1048576
 export SOLANA_RAYON_THREADS=2 RAYON_NUM_THREADS=2 TOKIO_WORKER_THREADS=2
 export RUST_LOG=info
 host=10.77.45.1
+interfaces=2
+faucet=127.0.0.1
 case "$1" in
+  hub) indexes=(0); interfaces=4;;
+  peer1) indexes=(1); host=10.77.45.3; faucet=10.77.45.1;;
+  peer2) indexes=(2); host=10.77.45.4; faucet=10.77.45.1;;
   primary) indexes=(0 1 2);;
   secondary) host=10.77.45.2; indexes=(3);;
   *) exit 2;;
 esac
 test -z "$(ip route show default)"
-test "$(ip -o link show | wc -l)" -eq 2
+test "$(ip -o link show | wc -l)" -eq "$interfaces"
 ip -4 -o addr show qday0 | grep -F "inet $host "
 agave-validator --version | grep -F '4.5.2'
 declare -A jobs
@@ -21,7 +26,7 @@ finish(){
   wait || true
 }
 trap finish EXIT
-if [[ $1 == primary ]]; then
+if [[ $1 == primary || $1 == hub ]]; then
   solana-faucet --keypair faucet.json > faucet.log 2>&1 &
   jobs[faucet]=$!
 fi
@@ -29,7 +34,7 @@ launch(){
   local i=$1 p=$((8000+200*$1))
   local extra=()
   if ((i)); then extra+=(--entrypoint 10.77.45.1:8001); fi
-  if ((i!=3)); then extra+=(--rpc-faucet-address 127.0.0.1:9900); fi
+  if ((i!=3)); then extra+=(--rpc-faucet-address "$faucet:9900"); fi
   agave-validator --ledger "node$i" --identity "id$i.json" --vote-account "vote$i.json" \
     --bind-address "$host" --gossip-port "$((p+1))" \
     --dynamic-port-range "$p-$((p+150))" --rpc-port "$((18899+i*10))" \

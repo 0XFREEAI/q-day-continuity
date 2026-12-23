@@ -6,8 +6,9 @@ umask 077
 run=$1
 shift
 [[ "$run" =~ ^r[0-9]+$ && ! -e "$run" && -e node0/genesis.bin ]]
-touch "$run.armed"
 remote(){ "$@" </dev/null; }
+remote "$@" 'colima list' | grep -Eq '^qday452[[:space:]]+Running'
+touch "$run.armed"
 wait_for(){
   for ((i=0;i<$2;i++)); do
     if [[ -f $run/$1 ]]; then return; fi

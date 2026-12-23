@@ -78,7 +78,7 @@ const relay=http.createServer(async(req,res)=>{
   }catch(e){failed=e;console.error(e);res.writeHead(502).end();}
 });
 const ws=net.createServer(client=>{
-  const upstream=net.connect(18910,hosts[1]);
+  const upstream=process.env.LAB_ROUTED==="1"?net.connect(18900,hosts[0]):net.connect(18910,hosts[1]);
   for(const socket of [client,upstream]){
     socket.on("error",()=>socket.destroy());
     socket.on("close",()=>{client.destroy();upstream.destroy();});

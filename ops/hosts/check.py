@@ -1,8 +1,22 @@
 """Small deterministic regression checks. No network or keys."""
 from copy import deepcopy
 import os
-from link import send
+from link import send, allowed, RepairLimit
+from unittest.mock import patch
 from report import summarize
+from topology import assess
+
+votes = [dict(nodePubkey=i, activatedStake=100) for i in "abcd"]
+assert all(assess(votes, dict(zip("abcd", "abcd")))["aboveTwoThirdsAfterLoss"].values())
+split = assess(votes, dict(a="laptop", b="Laptop", c="laptop ", d="mini"))
+assert split["declaredHosts"] == 2
+assert split["aboveTwoThirdsAfterLoss"] == {"laptop": False, "mini": True}
+for weight in [0, 99, True, -1]:
+    try:
+        assess(votes[:3]+[dict(nodePubkey="d", activatedStake=weight)], dict(zip("abcd", "abcd")))
+    except ValueError:
+        continue
+    raise AssertionError("bad stake accepted")
 
 
 def stalled_link():
@@ -25,6 +39,28 @@ def stalled_link():
 
 
 stalled_link()
+
+def packet(a,b,port):
+    def addr(n):
+        return bytes([10,77,45,n])
+    return (b"\x45"+bytes(8)+b"\x11"+bytes(2)+addr(a)+addr(b)
+            +bytes(2)+port.to_bytes(2,"big")+bytes(4))
+
+sample=packet(2,3,8207)
+source, target = sample[12:16], sample[16:20]
+router = bytes([10,77,45,1])
+assert allowed(sample,source,router)
+assert allowed(sample,router,target)
+assert not allowed(packet(4,3,8207),source,router)
+assert not allowed(packet(2,7,8207),source,router)
+assert not allowed(packet(2,2,8207),source,router)
+limit=RepairLimit()
+with patch("link.time.monotonic", return_value=1):
+    assert sum(limit.accept(sample) for _ in range(20))==12
+    assert limit.accept(packet(2,3,8007))
+    assert limit.accept(packet(2,3,18909))
+with patch("link.time.monotonic", return_value=2):
+    assert limit.accept(sample)
 
 cluster = dict(genesis="fixture", identities=list("abcd"))
 traffic = dict(**cluster, startSlot=1, endSlot=80, elapsed=90000, count=1,
