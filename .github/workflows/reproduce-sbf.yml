@@ -1,0 +1,39 @@
+name: Reproduce Q-Day binaries
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify pinned tool archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o agave.tar.bz2 https://github.com/anza-xyz/agave/releases/download/v4.4.2/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          curl --fail --location --retry 3 -o tools.tar.bz2 https://github.com/anza-xyz/platform-tools/releases/download/v1.57/platform-tools-linux-x86_64.tar.bz2
+          echo "165d29fa81f8a0bce57c647124e38b3e0f1a03fedbb29c2d197df1a780467b1b  agave.tar.bz2" | sha256sum -c -
+          echo "b0f7af104adf726fff2a6a09ea2eb2f2d2965c92295f4d7388c08d140e0c2b00  tools.tar.bz2" | sha256sum -c -
+          tar -xjf agave.tar.bz2
+          dest="$HOME/.cache/solana/v1.57/platform-tools"
+          mkdir -p "$dest"
+          tar -xjf tools.tar.bz2 -C "$dest"
+          test -x "$dest/rust/bin/rustc"
+          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
+      - name: Build both profiles and compare against reviewed test hashes
+        env:
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+        run: |
+          set -euo pipefail
+          cargo-build-sbf --version
+          cargo build-sbf --arch v3 --manifest-path programs/qday/Cargo.toml --sbf-out-dir target/reference -- --locked
+          cargo build-sbf --arch v3 --manifest-path programs/qday/Cargo.toml --features vault-devnet --sbf-out-dir target/test-vault -- --locked
+          sha256sum target/{reference,test-vault}/qday.so
+          echo "ed8bdc3a4f8e4a3b154a022ee9a414bac927597e3ba0912f0f70369f212f0c74  target/reference/qday.so" | sha256sum -c -
+          echo "07651cb58a19a4d36e6a6a9e78ecc27eca2b86941b8e4911e867bc52058f192b  target/test-vault/qday.so" | sha256sum -c -
+          git diff --exit-code -- Cargo.lock vendor programs crates
