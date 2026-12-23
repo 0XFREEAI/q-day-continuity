@@ -143,9 +143,12 @@ if(mode==="remote"){
   }
   await check();
   const vote=await state();
-  assert.equal(vote.status.__kind,"Approved");
+  const executed=mode==="verify"&&vote.status.__kind==="Executed";
+  if(executed) assert.ok(Number(vote.status.timestamp)>=Date.parse("2026-12-25T20:41:13Z")/1000);
+  else assert.equal(vote.status.__kind,"Approved");
   assert.deepEqual(vote.approved.map(k=>k.toString()).sort(),members.slice(0,3).map(k=>k.toString()).sort());
-  console.log("Earliest execution by chain clock",new Date((Number(vote.status.timestamp)+cfg.timeLock)*1000).toISOString());
+  console.log(executed?"Executed":"Earliest execution by chain clock",
+    new Date((Number(vote.status.timestamp)+(executed?0:cfg.timeLock))*1000).toISOString());
   console.log({multisig:multisigPda.toString(),vault:vault.toString(),proposal:proposal.toString(),
     approved:vote.approved.length,timeLock:cfg.timeLock,status:vote.status.__kind});
 }

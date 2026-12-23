@@ -53,5 +53,6 @@ jobs:
           npm ci --ignore-scripts
           npm ls bigint-buffer
           node check-codec.mjs
+          node check-timelock.mjs
           npm audit --audit-level=high
       - run: cargo fmt --manifest-path governance/probe/Cargo.toml -- --check

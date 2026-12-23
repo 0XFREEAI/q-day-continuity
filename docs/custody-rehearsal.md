@@ -56,8 +56,17 @@ The [proposal](https://explorer.solana.com/address/FS1pjVWsETk3DDo7osoC4sdgMm7mp
 contains a single memo. Simulations returned 6008 with one and two votes.
 After three separate member approvals, simulation returned 6021 during
 the 172800-second delay. Status at verification was Approved. Earliest
-execution by chain clock is 2026-12-25 20:41:13 UTC. Execution was not
-attempted after expiry. No automatic execution is scheduled.
+execution by chain clock is 2026-12-25 20:41:13 UTC. Finalization is pending.
+
+Run `node governance/execute-rehearsal.mjs` for a read-only check. Only the
+designated devnet operator uses `--execute` with the disposable restore
+directories and QDAY_DEVNET_PAYER. The script pins the devnet genesis,
+account bytes and execution message, checks finalized chain time and
+simulates before signing. Early execution exits 3. Fees are capped at
+20,000 devnet lamports. After submission save the signature and slot.
+If confirmation is interrupted, check the signature and rerun read-only
+with `--verify SIGNATURE` after finalization. Resolve any unknown outcome
+before retrying. This memo cannot change the vault upgrade authority.
 
 ## Public verification
 
