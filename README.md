@@ -47,11 +47,11 @@ Two disposable-asset workflows finalized on Solana devnet. The delayed path exer
 
 ## Install and inspect
 
-**Node.js 22+ is required. Node 26 is recommended for native ML-DSA support.** Version `0.3.0-rc.1` is available as a GitHub release tarball. npm registry publication is not available yet.
+**Node.js 22+ is required. Node 26 is recommended for native ML-DSA support.** The published npm package is `@qdayguy/q-day-continuity@0.3.0-rc.1`.
 
 ```sh
 # Download the .tgz asset from the GitHub release page, then:
-npm install ./qdayguy-q-day-continuity-0.3.0-rc.1.tgz
+npm install @qdayguy/q-day-continuity
 ```
 
 For clean consumer installs, the root project's documented npm overrides are required to address moderate advisories in transitive `jayson` dependencies. See [installation and compatibility notes](docs/sdk.md) before adding the package to another project.

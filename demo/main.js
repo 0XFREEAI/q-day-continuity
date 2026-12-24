@@ -1,6 +1,6 @@
 import {PublicKey,Transaction} from "@solana/web3.js";
 import {ml_dsa44 as dsa} from "@noble/post-quantum/ml-dsa.js";
-import {verifyDevnetPair,verifyDevnetRecovery,vaultPayload,DEVNET_GENESIS,DEVNET_PROGRAM} from "../src/devnet.js";
+import {verifyDevnetPair,verifyDevnetRecovery,vaultPayload,DEVNET_GENESIS,DEVNET_PROGRAM} from "@qdayguy/q-day-continuity/devnet";
 import {cases} from "./cases.js";
 
 const web3={PublicKey,Transaction};
@@ -184,3 +184,11 @@ $("asset").onchange=$("replay").onclick=replay;
 $("proof").onclick=$("secondary").onclick=sandbox;
 for(const id of ["lock","claim"])$(id).oninput=()=>{if(!current)replay();};
 replay();
+
+const copyInstall=document.getElementById("copyInstall");
+copyInstall?.addEventListener("click",async()=>{
+  const status=document.getElementById("copyStatus");
+  try{await navigator.clipboard.writeText("npm install @qdayguy/q-day-continuity");status.textContent="COPIED";}
+  catch{status.textContent="Select the command above to copy it manually.";}
+  setTimeout(()=>{status.textContent="";},2600);
+});
