@@ -1,160 +1,115 @@
-# Q-Day Continuity Protocol
+<div align="center">
+
+# Q-DAY CONTINUITY
+
+### Recovery should be designed before the key is lost.
+
+An experimental Solana devnet SDK for pre-enrolled wallet recovery, guardian fallback, and verifiable asset handoff.
+
+[**Open the interactive lab ↗**](https://0xfreeai.github.io/q-day-continuity/) · [SDK guide](docs/sdk.md) · [Devnet evidence](docs/sdk-devnet.md) · [Download v0.3.0-rc.1](https://github.com/0XFREEAI/q-day-continuity/releases/tag/v0.3.0-rc.1)
 
 [![CI](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/ci.yml/badge.svg)](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Devnet lab](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/devnet-lab.yml/badge.svg)](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/devnet-lab.yml)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-57ebbd.svg)](LICENSE)
 
-Protocol-neutral reference SDK for Solana post-quantum identity continuity.
+</div>
 
-Q-Day Continuity is built around one principle:
+---
 
-> Cryptographic migration should not become identity migration.
+## The problem
 
-The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, deterministic state commitments, and an auditable recovery receipt.
+A lost signing key cannot approve its own replacement. Q-Day Continuity explores a recovery path that is enrolled while the original wallet still works: commit a vault to a recovery key, optionally bind guardians, and lock eligible assets. A later claim can move those assets to a new wallet without the original wallet signing the claim.
 
-## Project status
+The project treats identity, authorization, and asset state as separate things to verify. A successful signature alone does not establish that the right vault or assets changed hands.
 
-**Devnet release candidate. Mainnet remains disabled pending independent review.**
+## Try the demo
 
-[Open the interactive recovery lab](https://0xfreeai.github.io/q-day-continuity/) · [SDK installation and examples](docs/sdk.md)
+The public lab loads saved, signed devnet transaction records. You can inspect the lock and recovery receipts, verify a custom pair against devnet, or use the local proof sandbox to see a destination-bound ML-DSA-44 signature fail after the destination changes. The sandbox creates a disposable key in the browser and submits no transaction.
 
-[Download SDK 0.3.0-rc.1](https://github.com/0XFREEAI/q-day-continuity/releases/tag/v0.3.0-rc.1) · [Verify both vault workflows](docs/sdk-devnet.md)
+**[Launch Q-Day Recovery Lab →](https://0xfreeai.github.io/q-day-continuity/)**
 
-### Devnet integrations
+## What the SDK covers
 
-The [integration report](docs/devnet-integrations.md) covers the devnet
-vault's 2-of-3 Squads upgrade, Token-2022 recovery and funded Orca and
-Raydium tests. All three development signers share a machine.
+- Solana vault address derivation, account decoding, and instruction planning.
+- Resumable staged uploads with checks that resumed proof bytes match.
+- ML-DSA-44 recovery proof preparation and verification.
+- Recovery key rotation, veto, delayed guardian fallback, and guardian-approved early exit.
+- Wallet and co-signer checks, transaction progress callbacks, and identical-byte rebroadcast after transport errors.
+- Finalized devnet receipt checks for transaction signatures, vault state, destination, SOL movement, token mint, authority, and amount.
 
-### Recovery policy on devnet
+The SDK exposes transaction plans for inspection. Your application remains responsible for authenticating the account state and domain, securely preparing and holding key material, and presenting signer intent to people.
 
-New vaults can enroll three ML-DSA-44 guardians before locking. The
-[v5 policy guide](docs/policy-v5.md) covers rotation, delayed fallback,
-veto and early exit. Existing locked v4 vaults keep their original policy.
-Read the [mainnet review](docs/mainnet-review.md) before evaluating custody.
-The [audit brief](docs/audit-brief.md), [governance ceremony](docs/production-governance.md)
-and [recovery drill](docs/resilience.md) document the current evidence and limitations.
-See the [public RPC drills](docs/public-rpc.md) for regional checkpoint
-handoff, rate limits and secondary payout verification.
-The [custody rehearsal](docs/custody-rehearsal.md) covers encrypted test
-backup recovery and a separate 3-of-5 devnet multisig.
+## Verify the devnet runs
 
-### Lost-key vault on devnet
+Two disposable-asset workflows finalized on Solana devnet. The delayed path exercised a veto, recovery-key rotation, and two-guardian replacement approval. The second path exercised guardian-approved early exit. Both receipt checks confirmed the SOL payout and preserved test-token amount under the destination authority.
 
-The [v4 vault report](docs/vault-v4.md) includes finalized transactions
-and a read-only verifier. A user must lock assets before losing the wallet.
-Recovery then requires a separate ML-DSA-44 key and the new wallet signature.
-The old wallet is absent from the claim. The vault is experimental and
-has no early exit or fallback for a lost recovery key.
+**[Read the transaction links, slots, and reproduction steps](docs/sdk-devnet.md).** The runs do not establish mainnet readiness or performance under sustained congestion.
 
-### Devnet v3
+## Install and inspect
 
-See the [v3 test guide](docs/pq-v3.md) for ML-DSA-44 verification, balance
-floors, optional account commitments and cooperative token account migration.
-The [devnet program](https://explorer.solana.com/address/HjkcAsEPtQstNzxMgojYvzVoy9tgy3X1e7wz4ojGSQrj?cluster=devnet)
-is experimental. Use disposable test assets only. No independent audit has been completed.
+**Node.js 22+ is required. Node 26 is recommended for native ML-DSA support.** Version `0.3.0-rc.1` is available as a GitHub release tarball. npm registry publication is not available yet.
 
-### Legacy v1 model
+```sh
+# Download the .tgz asset from the GitHub release page, then:
+npm install ./opengrant-q-day-continuity-0.3.0-rc.1.tgz
+```
 
-The [Anchor prototype](programs/qday/src/lib.rs) registers a wallet-bound frame.
-Default SBF blocks v1 recovery. A local-only feature exercises one-time recovery
-with a classical signer. Matching commitments cannot prove balances or DeFi
-positions survived. No assets move.
+For clean consumer installs, the root project's documented npm overrides are required to address moderate advisories in transitive `jayson` dependencies. See [installation and compatibility notes](docs/sdk.md) before adding the package to another project.
 
-The optional Node 26 ML-DSA-44 adapter verifies signatures off chain. Supply
-`mlDsaVerifier(domain, frame, resolveTrustedKey)` as the synchronous verifier.
-Use a trusted network/program domain and resolve each key ID to a pre-enrolled
-public KeyObject. Sign the bytes from `mlDsaMessage(domain, frame, request)`
-and put the base64 signature in request.proof. The program cannot consume
-this proof yet. See [local validator instructions](validator/README.md).
+```js
+import {
+  createRecoveryPlan,
+  sendPlan,
+} from "@opengrant/q-day-continuity/client";
 
-Before production use, the project needs audited signature adapters, Solana account proofs, replay protection, a deployed recovery program, formal state-invariant definitions, and an independent security review.
+const plan = await createRecoveryPlan({
+  connection,
+  frame,
+  token,
+  tokenProgram,
+  destination,
+  relay: relayWallet.publicKey,
+  wallet: destinationWallet,
+  recoveryKey,
+  recoverySignature,
+});
 
-## Quick start
+const signatures = await sendPlan({
+  connection,
+  plan,
+  wallet: relayWallet,
+  signers: [destinationWallet, recoveryKey],
+  onProgress: saveCheckpoint,
+});
+```
 
-Requirements: Node.js 22+ (26 for ML-DSA)
+The example assumes your application has already authenticated the frame and produced the recovery proof. Keep private keys out of logs, source control, and checkpoints. Review the [complete SDK guide](docs/sdk.md) and TypeScript declarations for exact inputs and limitations.
 
-```bash
-npm install
+## Run checks locally
+
+```sh
+npm ci --ignore-scripts
 npm test
 npm run check
+cd demo
+npm ci --ignore-scripts
+npm run build
+node check.mjs
+node browser.mjs
 ```
 
-Example:
+The browser regression checks saved receipts, tampered records, the local proof flow, and responsive layouts. `LIVE=1 node browser.mjs` also performs a live RPC check and requires devnet access.
 
-```js
-import { createIdentity, createFreezeFrame, verifyRecovery } from "@opengrant/q-day-continuity";
+## Scope and security status
 
-const identity = createIdentity({
-  namespace: "solana",
-  identity: "classical-wallet-public-key",
-  scheme: "ed25519"
-});
+**This is experimental devnet software. It has not completed an independent security audit and is not ready for mainnet custody. Use disposable test assets only.**
 
-const frame = createFreezeFrame({
-  qid: identity.qid,
-  cutOffSlot: 1_000_000,
-  snapshot: { lamports: 10_000, tokenAccounts: ["ata-1"] },
-  recoveryKeyIds: ["pq-recovery-key-1"]
-});
+Recovery covers assets deliberately enrolled in the vault before the original wallet is lost. It does not recover an arbitrary wallet, automatically migrate every DeFi position, or make Solana as a whole quantum-resistant. Program upgrade authority, RPC data, signer custody, guardian independence, and application integration remain material trust assumptions.
 
-const recoveryInput = {
-    qid: identity.qid,
-    recoveryKeyId: "pq-recovery-key-1",
-    nextScheme: "ml-dsa-44",
-    nextIdentity: "pq-wallet-public-key",
-    preservedStateCommitment: frame.stateCommitment,
-    proof: "implementation-defined"
-};
-const receipt = verifyRecovery({
-  freezeFrame: frame,
-  currentSlot: 1_000_001,
-  recovery: recoveryInput,
-  verifier: () => false // No trusted key configured. Expect rejection.
-});
-```
-
-Create a deterministic wire envelope and a Solana adapter plan:
-
-```js
-import { encodeRecoveryEnvelope, buildRecoveryPlan } from "@opengrant/q-day-continuity";
-
-const envelope = encodeRecoveryEnvelope({ freezeFrame: frame, recovery: recoveryInput });
-const plan = buildRecoveryPlan({ programId: "your-program-id", freezeFrame: frame, recovery: recoveryInput });
-```
-
-The envelope is versioned canonical JSON. The Solana plan describes instruction,
-account, and data intent but does not sign or submit a transaction.
-
-## Architecture
-
-- `src/state.js` — canonical serialization, SHA-256 commitments, and qID derivation.
-- `src/continuity.js` — identity, Freeze-Frame, and recovery state machine.
-- `src/protocol.js` — versioned recovery envelopes and strict object validation.
-- `src/solana.js` — deterministic instruction plans for a future web3/Anchor adapter.
-- `src/index.d.ts` — public TypeScript declarations.
-- `docs/protocol.md` — protocol object model and threat model.
-- `docs/on-chain-spec-v1.md` — proposed Solana account layout, ABI, invariants, and errors.
-- `test/` — deterministic behavior tests.
-
-## Roadmap
-
-1. Define the on-chain Freeze-Frame account and versioned recovery ABI.
-2. Add Solana account/state adapters and Edgenet fixtures.
-3. Integrate audited ML-DSA-44 and Falcon verification adapters.
-4. Add SPL Token, ATA, and protocol-specific state invariants.
-5. Add adversarial replay, race, and compromised-key tests.
-6. Publish a conformance suite and Q-Day readiness GitHub Action.
-
-The abstract plans use symbolic accounts. See validator/run.mjs for actual instruction encoding and signer roles.
-
-## Security
-
-See [SECURITY.md](SECURITY.md). Never place seed phrases, private keys, recovery secrets, cookies, or access tokens in source code, issues, logs, or test fixtures.
+Start with the [mainnet review](docs/mainnet-review.md), [recovery policy](docs/policy-v5.md), and [known devnet integrations](docs/devnet-integrations.md). Review the individual reports before relying on older prototypes or historical test results.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions should include deterministic tests and clearly identify whether a claim is a model-level invariant, an implementation property, or an on-chain property.
+Issues and review feedback are welcome. For security-sensitive reports, follow [SECURITY.md](SECURITY.md) and avoid posting an exploitable vulnerability publicly before coordinating disclosure.
 
-## License
-
-Apache-2.0 © 2026 0xFree
+**Author: 0xFree** · Apache-2.0
