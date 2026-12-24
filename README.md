@@ -13,7 +13,9 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 ## Project status
 
-**Early reference implementation — not production-ready.**
+**Devnet release candidate. Mainnet remains disabled pending independent review.**
+
+[Open the interactive recovery lab](https://0xfreeai.github.io/q-day-continuity/) · [SDK installation and examples](docs/sdk.md)
 
 ### Devnet integrations
 
@@ -67,7 +69,7 @@ Before production use, the project needs audited signature adapters, Solana acco
 
 ## Quick start
 
-Requirements: Node.js 20+
+Requirements: Node.js 22+ (26 for ML-DSA)
 
 ```bash
 npm install

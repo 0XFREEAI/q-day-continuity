@@ -1,6 +1,6 @@
 {
   "name": "@opengrant/q-day-continuity",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "description": "A protocol-neutral SDK for Solana post-quantum identity continuity, freeze-frame recovery, and state-preservation proofs.",
   "author": "0xFree",
   "repository": {
@@ -11,22 +11,52 @@
     "url": "https://github.com/0XFREEAI/q-day-continuity/issues"
   },
   "homepage": "https://github.com/0XFREEAI/q-day-continuity#readme",
-  "keywords": ["solana", "post-quantum", "pqc", "ml-dsa", "falcon", "xmss", "wallet-recovery", "crypto-agility"],
+  "keywords": [
+    "solana",
+    "post-quantum",
+    "pqc",
+    "ml-dsa",
+    "falcon",
+    "xmss",
+    "wallet-recovery",
+    "crypto-agility"
+  ],
   "type": "module",
-  "files": ["src", "docs", "SECURITY.md", "CHANGELOG.md"],
+  "files": [
+    "src",
+    "docs",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.d.ts",
       "import": "./src/index.js"
+    },
+    "./devnet": {
+      "types": "./src/devnet.d.ts",
+      "import": "./src/devnet.js"
     }
   },
   "types": "./src/index.d.ts",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/continuity.js && node --check src/state.js && node --check src/protocol.js && node --check src/solana.js"
+    "check": "node --check src/index.js && node --check src/continuity.js && node --check src/state.js && node --check src/protocol.js && node --check src/solana.js && node --check src/devnet.js && node --check src/mldsa.js && node --check src/pq.js && node --check src/positions.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "@solana/web3.js": "^1.98.4"
+  },
+  "peerDependenciesMeta": {
+    "@solana/web3.js": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  }
 }

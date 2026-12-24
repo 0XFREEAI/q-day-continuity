@@ -8,7 +8,7 @@ function isRecord(value) {
 }
 
 function requiredString(value, field) {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string" || !value.trim()) {
     throw new TypeError(`${field} must be a non-empty string`);
   }
   return value;
@@ -22,10 +22,11 @@ export function validateFreezeFrame(frame) {
   if (!Number.isSafeInteger(frame.cutOffSlot) || frame.cutOffSlot < 0) {
     throw new TypeError("freezeFrame.cutOffSlot must be a non-negative safe integer");
   }
-  if (!/^[a-f0-9]{64}$/.test(frame.stateCommitment)) {
+  if (typeof frame.stateCommitment !== "string" || !/^[a-f0-9]{64}$/.test(frame.stateCommitment)) {
     throw new TypeError("freezeFrame.stateCommitment must be a SHA-256 hex digest");
   }
-  if (!Array.isArray(frame.recoveryKeyIds) || frame.recoveryKeyIds.some((id) => typeof id !== "string" || !id)) {
+  if (!Array.isArray(frame.recoveryKeyIds) || new Set(frame.recoveryKeyIds).size !== frame.recoveryKeyIds.length ||
+      Array.from(frame.recoveryKeyIds).some(id => typeof id !== "string" || !id.trim())) {
     throw new TypeError("freezeFrame.recoveryKeyIds must be an array of non-empty strings");
   }
   return frame;
@@ -37,7 +38,7 @@ export function validateRecoveryRequest(recovery) {
   requiredString(recovery.recoveryKeyId, "recovery.recoveryKeyId");
   requiredString(recovery.nextScheme, "recovery.nextScheme");
   requiredString(recovery.nextIdentity, "recovery.nextIdentity");
-  if (!/^[a-f0-9]{64}$/.test(recovery.preservedStateCommitment)) {
+  if (typeof recovery.preservedStateCommitment !== "string" || !/^[a-f0-9]{64}$/.test(recovery.preservedStateCommitment)) {
     throw new TypeError("recovery.preservedStateCommitment must be a SHA-256 hex digest");
   }
   return recovery;
@@ -69,5 +70,6 @@ export function decodeRecoveryEnvelope(encoded) {
   validateFreezeFrame(envelope.freezeFrame);
   validateRecoveryRequest(envelope.recovery);
   if (envelope.recovery.qid !== envelope.freezeFrame.qid) throw new TypeError("freeze frame and recovery qID must match");
+  if (canonicalize(envelope) !== encoded) throw new TypeError("noncanonical envelope");
   return envelope;
 }

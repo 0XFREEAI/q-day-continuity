@@ -1,3 +1,4 @@
+import { canonicalize } from "./state.js";
 import { verify } from "node:crypto";
 import { encodeRecoveryEnvelope } from "./protocol.js";
 
@@ -10,8 +11,10 @@ export function mlDsaMessage(domain, freezeFrame, recovery) {
 }
 
 export function mlDsaVerifier(domain, freezeFrame, resolveTrustedKey) {
-  return recovery => {
+  const binding = canonicalize(freezeFrame);
+  return (recovery, suppliedFrame = freezeFrame) => {
     try {
+      if (canonicalize(suppliedFrame) !== binding || canonicalize(freezeFrame) !== binding) return false;
       const key = resolveTrustedKey(recovery.recoveryKeyId);
       if (key?.type !== "public" || key.asymmetricKeyType !== "ml-dsa-44" ||
           typeof recovery.proof !== "string" || recovery.proof.length !== 3228) return false;

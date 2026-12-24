@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.devnet.solana.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Recovery lab · Q-Day Continuity</title>
+<meta name="description" content="Inspect a real Solana devnet vault recovery and test a post-quantum authorization locally. No wallet required.">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="./"><img src="mark.svg" width="32" height="32" alt="">Q-Day <span>Continuity</span></a>
+<nav><a href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/sdk.md">SDK guide ↗</a><a href="https://github.com/0XFREEAI/q-day-continuity">GitHub ↗</a></nav>
+<span class="network"><i></i>Solana devnet</span>
+</div></header>
+<main class="wrap">
+<div class="intro"><div><div class="eyebrow">01 / Interactive demo</div>
+<h1>Recovery lab<span>.</span></h1>
+<p>Follow a vault from the original wallet to a new owner. No wallet connection required.</p></div>
+<div class="toggle"><button id="replay" aria-pressed="true">On-chain replay</button><button id="proof" aria-pressed="false">Proof sandbox</button></div></div>
+<section class="workspace" aria-label="Vault demonstration">
+<div class="visual">
+<div class="top"><span class="eyebrow" id="diagramLabel">Vault transfer</span>
+<label id="choice">Asset <select id="asset" aria-label="Select recovery"></select></label></div>
+<div class="scene">
+<svg viewBox="0 0 720 300" role="img" aria-label="Original wallet, post-quantum vault and replacement wallet">
+<defs>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="0.9" fill="#d2d8dd"/></pattern>
+<linearGradient id="stroke"><stop stop-color="#173acc"/><stop offset=".5" stop-color="#668bff"/><stop offset="1" stop-color="#1536b8"/></linearGradient>
+</defs>
+<rect width="720" height="300" fill="url(#dots)"/>
+<g stroke="#a6b6db" stroke-dasharray="4 5"><path d="M78 149H642"/><path d="M360 9V291"/></g>
+<g id="weave" stroke="url(#stroke)" fill="none"></g>
+<path class="flow" d="M98 149H623" fill="none"/>
+<g transform="translate(360 149)"><circle r="36" fill="#133be3"/><g fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"><rect x="-13" y="-4" width="26" height="21" rx="4"/><path d="M-8-4V-9a8 8 0 0 1 16 0v5M0 4v6"/></g></g>
+<g id="wallet"><rect x="48" y="119" width="60" height="60" rx="16" fill="white" stroke="#ced4dd"/><path d="M91 142H65v-5l21-4v9m-21 0v19h26v-19m0 7h-8v6h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></g>
+<use href="#wallet" x="564" id="destination"/>
+</svg>
+<div class="nodes"><div><b id="left">Original wallet</b><code id="owner">—</code></div><div><b id="middle">Q-Day vault</b><code id="vault">—</code></div><div><b id="right">New wallet</b><code id="new">—</code></div></div>
+</div>
+<div class="metrics"><div><small id="m1">Token balance</small><strong id="amount">—</strong></div><div><small id="m2">SOL returned</small><strong id="paid">—</strong></div><div><small id="m3">Recovery slot</small><strong id="slot">—</strong></div></div>
+</div>
+<aside><div class="eyebrow" id="source">Saved devnet record</div><h2 id="title">Verify a recovery</h2>
+<p id="description">Check the signed lock and recovery transactions against finalized devnet history.</p>
+<div id="custom" hidden><label>Lock signature<input id="lock" maxlength="88" autocomplete="off" spellcheck="false"></label><label>Recovery signature<input id="claim" maxlength="88" autocomplete="off" spellcheck="false"></label></div><ol id="checks"></ol>
+<div id="actions"><button id="primary">Verify on devnet <span>↗</span></button><button id="secondary" hidden></button></div>
+<p role="status" id="status">Loading the signed record…</p>
+</aside></section>
+<section id="receipt"><div class="heading"><h2>Transaction record</h2><button id="download" disabled>↓ Download receipt</button></div>
+<div id="rows"></div>
+<p id="note">Devnet test assets only. The RPC supplies execution metadata. This demo cannot transfer funds.</p>
+</section>
+<section id="learn" hidden><h2>What this proves</h2><p>This exercise signs a new vault message in your browser with a disposable ML-DSA-44 key. Changing the destination changes the message. The original signature should then fail. No keys are saved and no transaction is submitted.</p></section>
+<noscript>Enable JavaScript to check records and run the proof sandbox.</noscript>
+</main>
+<footer class="wrap"><span>Q-Day Continuity / 0xFree</span><a href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/mainnet-review.md">Experimental · Read limitations ↗</a></footer>
+</body></html>

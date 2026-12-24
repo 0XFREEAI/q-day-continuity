@@ -5,9 +5,31 @@ import { createHash } from "node:crypto";
  * Object keys are sorted recursively; arrays retain their order.
  */
 export function canonicalize(value) {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalize).join(",")}]`;
-  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`).join(",")}}`;
+  const seen = new Set();
+  let remaining = 100000;
+  function encode(v, depth) {
+    if (depth > 64 || --remaining < 0) throw new RangeError("snapshot too large");
+    if (v === null || typeof v === "boolean" || typeof v === "string") return JSON.stringify(v);
+    if (typeof v === "number" && Number.isFinite(v) &&
+        (!Number.isInteger(v) || Number.isSafeInteger(v))) return JSON.stringify(v);
+    if (typeof v !== "object" || seen.has(v)) throw new TypeError("invalid JSON value or cycle");
+    const array = Array.isArray(v);
+    if (!array && ![Object.prototype,null].includes(Object.getPrototypeOf(v)))
+      throw new TypeError("plain JSON objects required");
+    const keys = Object.keys(v);
+    if (Reflect.ownKeys(v).length !== keys.length + Number(array) ||
+        (array && (keys.length !== v.length || keys.some((k,i)=>String(i)!==k))))
+      throw new TypeError("invalid JSON keys");
+    seen.add(v);
+    const parts = (array ? keys : keys.sort()).map(k=>{
+      const property = Object.getOwnPropertyDescriptor(v,k);
+      if (!property || !Object.hasOwn(property,"value")) throw new TypeError("accessors not allowed");
+      return (array ? "" : JSON.stringify(k)+":") + encode(property.value,depth+1);
+    });
+    seen.delete(v);
+    return (array ? "[" : "{") + parts.join(",") + (array ? "]" : "}");
+  }
+  return encode(value,0);
 }
 
 export function sha256Hex(value) {
@@ -19,6 +41,8 @@ export function stateCommitment(snapshot) {
 }
 
 export function qidFor(namespace, identity) {
-  if (!namespace || !identity) throw new TypeError("namespace and identity are required");
+  if (typeof namespace !== "string" || !namespace.trim() || namespace.includes(":") ||
+      typeof identity !== "string" || !identity.trim() ||
+      [namespace,identity].some(x=>Buffer.from(x).toString()!==x)) throw new TypeError("namespace and identity are required");
   return `qid_${sha256Hex(`solana-qid-v1:${namespace}:${identity}`).slice(0, 48)}`;
 }

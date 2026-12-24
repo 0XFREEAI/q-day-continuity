@@ -14,7 +14,7 @@ export interface FreezeFrame {
   qid: string;
   cutOffSlot: number;
   stateCommitment: string;
-  recoveryKeyIds: string[];
+  readonly recoveryKeyIds: readonly string[];
   status: "frozen";
 }
 
@@ -34,7 +34,7 @@ export function stateCommitment(snapshot: unknown): string;
 export function qidFor(namespace: string, identity: string): string;
 export function createIdentity(input: { namespace?: string; identity: string; scheme?: Scheme; metadata?: Record<string, unknown> }): ContinuityIdentity;
 export function createFreezeFrame(input: { qid: string; cutOffSlot: number; snapshot: Record<string, unknown>; recoveryKeyIds?: string[] }): FreezeFrame;
-export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
+export function verifyRecovery(input: { freezeFrame: FreezeFrame; recovery: RecoveryRequest; currentSlot: number; verifier: (recovery: RecoveryRequest, frame: FreezeFrame) => boolean }): { ok: true; qid: string; previousStateCommitment: string; nextScheme: Scheme; nextIdentity: string; recoveredAtSlot: number; invariant: string; stateCommitment: string } | { ok: false; reason: string };
 export const PROTOCOL_VERSION: 1;
 export function readDevnetPositions(rpc: {getGenesisHash(): Promise<string>; getMultipleAccountsInfo: Function; getMultipleAccountsInfoAndContext: Function}, PublicKey: Function, addresses: string[]): Promise<{
   slot: number; root: Uint8Array;
@@ -65,3 +65,4 @@ export interface SolanaInstructionPlan {
 }
 export function buildFreezeFramePlan(input: { programId: string; qid: string; cutOffSlot: number; stateCommitment: string; recoveryKeyIds?: string[] }): SolanaInstructionPlan;
 export function buildRecoveryPlan(input: { programId: string; freezeFrame: FreezeFrame; recovery: RecoveryRequest }): SolanaInstructionPlan;
+export function prepareVaultProof(action: "lock" | "recover", fields: Parameters<typeof vaultMessage>[1], publicKey: Uint8Array, signature: Uint8Array): {message: Uint8Array; chunks: ReturnType<typeof pqChunks>};

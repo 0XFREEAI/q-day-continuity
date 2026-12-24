@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { vaultPayload } from "./vault.js";
+import { createHash, createPublicKey, verify } from "node:crypto";
 
 function digest(...parts) {
   const h = createHash("sha256");
@@ -7,14 +8,20 @@ function digest(...parts) {
 }
 
 export function vaultMessage(action, fields) {
-  if (!["lock","recover"].includes(action)) throw new TypeError("unknown vault action");
-  const {program,frame,domain,owner,cutoff,keyHash,state,destination}=fields;
-  for(const k of [program,frame,domain,owner,keyHash,state,destination])
-    if(!(k instanceof Uint8Array) || k.length!==32) throw new TypeError("expected 32 bytes");
-  if ((action==="lock") !== destination.every(x=>x===0)) throw new TypeError("invalid vault destination");
-  const slot=Buffer.alloc(8);
-  slot.writeBigUInt64LE(cutoff);
-  return digest("qday/vault/"+action+"/v4",program,frame,domain,owner,slot,keyHash,state,destination);
+  return digest(vaultPayload(action, fields));
+}
+
+// Accept a signature from an external signer. No private key enters this adapter.
+export function prepareVaultProof(action, fields, publicKey, signature) {
+  const chunks = pqChunks(publicKey,signature);
+  const message = vaultMessage(action,fields);
+  if (!digest(publicKey).equals(fields.keyHash)) throw new Error("unauthorized recovery key");
+  const key = createPublicKey({format:"der",type:"spki",key:Buffer.concat([
+    Buffer.from("30820532300b06096086480165030403110382052100","hex"),publicKey
+  ])});
+  if (key.asymmetricKeyType !== "ml-dsa-44" || !verify(null,message,key,signature))
+    throw new Error("invalid vault proof");
+  return {message,chunks};
 }
 
 // The RPC adapter must authenticate the program owner and PDA before decoding.

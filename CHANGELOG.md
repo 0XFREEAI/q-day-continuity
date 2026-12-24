@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-rc.1
+
+- Add browser and Node devnet receipt checks and a public recovery lab.
+- Check externally signed vault proofs before upload and pin identity verifiers to their frame.
+- Tighten canonical JSON and identity validation. See the [migration notes](docs/sdk.md).
+
 ## Unreleased
 
 - Added a separate Squads upgrade probe, Token-2022 extension checks,
