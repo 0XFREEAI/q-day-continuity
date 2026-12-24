@@ -78,12 +78,12 @@ export async function walletCheck(browser, url) {
   await p.click("#make");
   const backup = await readFile(await (await saved).path());
   assert.ok(!backup.toString().includes(pass));
-  async function open(password) {
+  async function open(password, buffer = backup) {
     await p.fill("#phrase", password);
     await p.setInputFiles("#file", {
       name: "backup.json",
       mimeType: "application/json",
-      buffer: backup,
+      buffer,
     });
   }
   await open(pass + "x");
@@ -94,8 +94,38 @@ export async function walletCheck(browser, url) {
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  const [frame, token, primary] = await p
+    .locator("#summary dd")
+    .allTextContents();
+  await p.locator("#roster summary").click();
+  await p.fill("#g0", primary);
+  await p.click("#execute");
+  await until("64-character");
+  await p.click("#refreshVault");
+  await until("Devnet state checked");
+  for (const i of [0, 1, 2]) await p.fill("#g" + i, "12".repeat(32));
+  await p.click("#execute");
+  await until("distinct guardians");
+  await p.click("#refreshVault");
+  await until("Devnet state checked");
+  for (const i of [0, 1, 2]) await p.fill("#g" + i, "");
   await p.click("#execute");
   await until("User declined signing");
+  await p.click("#forget");
+  await p.locator("#prepare summary").click();
+  await p.fill("#refFrame", frame);
+  await p.fill("#refToken", token);
+  await p.fill("#phrase", pass);
+  const keyFile = p.waitForEvent("download");
+  await p.click("#makeKey");
+  const bytes = await readFile(await (await keyFile).path());
+  await open(pass, bytes);
+  await until("Independent key ready");
+  const [f, t, fp] = await p.locator("#summary dd").allTextContents();
+  assert.deepEqual([f, t], [frame, token]);
+  assert.notEqual(fp, primary);
+  assert.match(fp, /^[0-9a-f]{64}$/);
+  assert.ok(await p.isHidden("#execute"));
   assert.equal(sends.length, 0);
   await p.click("#connect");
   assert.equal(await p.innerText("#summary"), "");

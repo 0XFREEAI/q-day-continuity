@@ -18,11 +18,30 @@ Fund two different accounts with at least 0.21 devnet SOL each using the [faucet
 4. Disconnect. Select the funded recipient in the wallet, reconnect, enter the password and open the same backup. After the cutoff, use **Refresh state**. Check the displayed recipient carefully. Approve **Recover to connected wallet** and up to eight transactions. A successful claim is final.
 5. Inspect the recipient and recovery slot. The app compares the SHA-256 hash of the token authority with the destination commitment in the frame. The UI reports confirmed transactions. Use Explorer for finality.
 
+## Guardian enrollment and key rotation
+
+The live controls appear in **Your vault**. The **Guardian quorum** section lower on the page is a standalone simulation.
+
+1. The owner generates and reopens a new backup. Before selecting **Create vault**, share only the displayed public vault and token addresses with each guardian. Confirm both over a trusted channel.
+2. Each guardian connects independently, sets their own unique password, expands **Generate a guardian or replacement key**, enters both public addresses and saves their own file. Enter the password again, reopen the file and return only the 64-character fingerprint to the owner. This independent file is bound to that frame and token account.
+3. The owner expands **Enable guardian recovery at enrollment**, enters three different fingerprints, verifies each guardian controls the corresponding key, and sets a delay in slots. Leaving all three blank skips enrollment. Confirm the registered fingerprints and delay before locking. These test delays are unsuitable for production.
+4. To rotate, generate a separate replacement file using the same public addresses. Open the current active file, paste the replacement fingerprint and select **Propose rotation**. Close the session and open the replacement file. Select **Accept with new key** to prove possession. Confirm the active fingerprint changed before retiring the previous backup.
+5. If the active file is lost, two enrolled guardians open their own files and independently **Vote for replacement** using the same verified new fingerprint. Compare the proposal and ready slot. Reopen the candidate file and refresh after readiness to accept. The active key can veto outstanding votes or a proposal. A veto clears votes and changes the signing domain.
+6. Recovery after cutoff requires the **currently active** file, its password and a different funded destination account. Votes alone never pay out. Early exit remains outside this live UI.
+
+Every policy action uses the connected wallet as the devnet fee payer and stages a separate ML-DSA-44 proof. A prior partial upload can block the next action for that payer. Resume the identical operation with the original inputs first. Public addresses and fingerprints are safe to compare. Never share an encrypted backup, password or wallet seed with another participant.
+
+## Extension compatibility
+
+In fresh Chrome for Testing profiles, Phantom 26.49.0 and Solflare 2.46.1 both registered their Solana devnet signing interfaces. Both reached onboarding and the app handled the unsuccessful connection without activating a session. This covers discovery and connection failure only. Successful account approval, preservation of partial signatures and transaction signing in those extensions still need hands-on testing.
+
+To reproduce this limited check after building the demo, use Playwright's Chromium channel, set `PHANTOM_EXTENSION` and `SOLFLARE_EXTENSION` to unpacked extension code directories and run `node extensions.mjs` from `demo/`. The script creates a temporary browser profile. Never point it at wallet data.
+
 ## Handling interruptions
 
 Stop after an ambiguous signature and reconcile its status in Explorer. Keep the tab open to retain public transaction links. Refresh state before retrying. For a partial proof use the same backup, wallet and destination. The SDK compares the stored prefix before appending. Rate limits can delay RPC reads. If a registration expires before locking, start with a fresh backup. Partial uploads or prepared caches may retain rent. [Manual cleanup instructions](policy-v5.md) use the original fee payer. The UI has no rent cleanup tool.
 
-The backup contains an encrypted random seed, owner and deposit. It uses PBKDF2-HMAC-SHA-256 with 600,000 iterations and AES-GCM. HKDF separates recovery, test account and cache seeds. The app signs locally and derives repeatable proof bytes for resume. It keeps decrypted material in the page session. Close the session when done. Anyone with both file and password can claim after cutoff with a new wallet. There is no guardian fallback for this browser flow.
+The backup contains an encrypted random seed, owner and deposit. It uses PBKDF2-HMAC-SHA-256 with 600,000 iterations and AES-GCM. HKDF separates recovery, test account and cache seeds. The app signs locally and derives repeatable proof bytes for resume. It keeps decrypted material in the page session. Close the session when done. Anyone with both file and password can claim after cutoff with a new wallet. A guardian quorum can replace a lost key only if a policy was enrolled before lock. Older vaults without this policy cannot use the new controls.
 
 ## Recorded browser run
 
@@ -35,3 +54,22 @@ Chrome used a Wallet Standard test adapter with two separately funded disposable
 | [Claim](https://explorer.solana.com/tx/488CRbkJZxYSq6BuWhwyCRXn6GAWNxRU1epbuQ2ZfTuX3aBqepKtrw76jFb2XUZX6NfFKuRdaJKxgSBRRk1LJW2e?cluster=devnet) | 536625606 | −0.001 | Recipient |
 
 The [vault](https://explorer.solana.com/address/FitfZVxy9kAAW92tKeaJCX2g5casUoxo7tQW243dCV7A?cluster=devnet) cutoff was 536625465. The same token account retained 100 raw units. The connected wallet pays fees and receives rent refunds. Its net balance change includes these amounts. The separate replay verifier in SDK 0.3.0-rc.1 expects a distinct relay and cannot validate this combined payout. Inspect these transactions via Explorer.
+
+## Browser policy run
+
+[Vault on Solana devnet](https://explorer.solana.com/address/4ZoCNRbjWyC5gSCscFveMauJHd6fURkupHmHudEAgdDH?cluster=devnet) · 0.001 SOL · 100 classic SPL units · cutoff 536628119
+
+Chrome drove the live interface with disposable Wallet Standard signers. Six encrypted files represented the original key, three guardians and two successors. The keys shared a test machine and the guardian actions shared a fee payer. This run checks protocol behavior only. It does not establish independent guardian custody or retail wallet signing compatibility.
+
+| Action | Finalized slot |
+| --- | ---: |
+| Register with three guardians | [536627532](https://explorer.solana.com/tx/4EoxeXBSFnHGQxZwG7D1etxrTZNjR5mjDTUW9PCkDXb7RLp9HsXs5bEix3piCFedV2Uue5tVJRznbyXBTAkciUee?cluster=devnet) |
+| Lock | [536627664](https://explorer.solana.com/tx/2SCC76cgkAkqUEEXh37Lc2oYwDD172bdGJFFhBzP32QFkFUd2mbiHD7swU3Kwty24GbxHgFPHfCJUbNcQKFg6N1R?cluster=devnet) |
+| Propose rotation | [536627788](https://explorer.solana.com/tx/5BUkEwiGDvsiXETU2WB9WAsW674x5zNMrQWGeV127KKUobKVkZ3MYpqKEPkJe3y1Xu5vTbRYWKZwRZdAavcBLvsD?cluster=devnet) |
+| Accept rotation | [536627921](https://explorer.solana.com/tx/5JpDa3ih1fZbdZTGUJyAA616BgpGz97g7NzQx6XWiR7LoomdeJwPmnycA1BgkFWAdAupLVwhmmnWZXvzP2hKFFip?cluster=devnet) |
+| Guardian A votes | [536628052](https://explorer.solana.com/tx/3Yeeo46fpjsxQrv9ciZyx9aJudrTuFoThFk3LvBoWv7YSAmkWgd2JXGA7u5DTXWcweMTyM5MaL1tjxdFWZYNKkP8?cluster=devnet) |
+| Guardian B votes | [536628188](https://explorer.solana.com/tx/Gj7J8EJbvroQM21kiZ3VCb4MhTNwcJd1NpCpScbqykq5m1vCwwVr7jQ8cEtfCdh5RMpwagWyHDnP4nV1UtoQCsM?cluster=devnet) |
+| Accept guardian replacement | [536628347](https://explorer.solana.com/tx/zgRJnTPRaUYxtbMxgjwL9oE7XwgwM3gEmMMHBHsVF2uyPHhq1ePhaj6TRUmPmK26hG4357WQUASRvuESXjxtUW5?cluster=devnet) |
+| Recover after cutoff | [536628504](https://explorer.solana.com/tx/4PsRVVKqH7rzBGj8qr649A3ujes7cZMFtqDL6q43gJwTW2snMLgkoo5Ka8g6Vw7TqgLZfED1DSjgEMbXJpA7wyVZ?cluster=devnet) |
+
+The second vote set a 40-slot delay. The candidate screen showed 16 slots left on first open. Acceptance landed 159 slots after quorum. The final active fingerprint matched the fallback key. The vault paid out 1,000,000 lamports and the recipient became the authority on the account holding 100 units. The original wallet was absent from the claim. This run did not exercise veto or early exit.

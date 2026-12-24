@@ -948,3 +948,32 @@ dd {
     width: 100%;
   }
 }
+#controls details button {
+  margin-top: 12px;
+}
+#controls input:not([type="file"]) {
+  min-width: 0;
+  width: 100%;
+}
+#livePolicy {
+  margin-top: 18px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+#summary a {
+  font-family: var(--mono);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#summary dd {
+  user-select: all;
+}
+#controls label {
+  overflow-wrap: anywhere;
+}
+#summary {
+  overflow-wrap: anywhere;
+}
+#my-vault > div {
+  min-width: 0;
+}

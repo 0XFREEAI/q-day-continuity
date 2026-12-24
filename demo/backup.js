@@ -22,15 +22,18 @@ async function key(password, salt) {
     ["encrypt", "decrypt"],
   );
 }
-export async function seal(owner, deposit, password) {
+export async function seal(owner, deposit, password, reference) {
   const salt = random(16),
     iv = random(12),
     seed = random(32);
-  const payload = Buffer.concat([
-    seed,
-    owner.toBuffer(),
-    Buffer.from(String(deposit)),
-  ]);
+  const payload = reference
+    ? Buffer.concat([
+        seed,
+        reference.frame.toBuffer(),
+        reference.token.toBuffer(),
+        Buffer.from("policy-v1"),
+      ])
+    : Buffer.concat([seed, owner.toBuffer(), Buffer.from(String(deposit))]);
   try {
     const encrypted = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: enc.encode(tag) },
@@ -66,6 +69,13 @@ export async function unseal(file, password) {
     ),
   );
   try {
+    if (plain.length === 105 && plain.subarray(96).toString() === "policy-v1")
+      return {
+        seed: Uint8Array.from(plain.subarray(0, 32)),
+        frame: new PublicKey(plain.subarray(32, 64)),
+        token: new PublicKey(plain.subarray(64, 96)),
+        separate: true,
+      };
     const deposit = BigInt(plain.subarray(64).toString());
     if (deposit < 1000000n || deposit > 10000000n)
       throw Error("Deposit out of range");

@@ -97,7 +97,7 @@
           <small
             >Disposable assets only. Fund each wallet with 0.21 devnet SOL for
             temporary rent and fees. Mint, token and vault rent stay on chain.
-            No guardian fallback in this flow.</small
+            Optional 2-of-3 guardian policy at enrollment.</small
           >
           <dl id="summary"></dl>
         </div>
@@ -138,9 +138,64 @@
                 <button id="make">Save encrypted backup</button
                 ><button id="openFile">Open backup</button>
               </div>
+              <details>
+                <summary>Generate a guardian or replacement key</summary>
+                <p>
+                  Use the two public addresses from the vault owner. Set a new
+                  password above. Keep the file private and share only the
+                  fingerprint shown after reopening.
+                </p>
+                <label
+                  >Vault frame<input id="refFrame" autocomplete="off"
+                /></label>
+                <label
+                  >Token account<input id="refToken" autocomplete="off"
+                /></label>
+                <button id="makeKey">Save independent key</button>
+              </details>
               <input type="file" id="file" accept=".json" hidden />
             </div>
             <div id="commands" hidden>
+              <details id="roster" hidden>
+                <summary>Enable guardian recovery at enrollment</summary>
+                <p>
+                  Give each guardian the vault and token addresses shown here.
+                  Collect three independently verified ML-DSA fingerprints
+                  before creating the vault. Leaving all fields blank
+                  permanently disables this policy.
+                </p>
+                <label>Guardian A<input id="g0" maxlength="64" /></label
+                ><label>Guardian B<input id="g1" maxlength="64" /></label
+                ><label>Guardian C<input id="g2" maxlength="64" /></label>
+                <label
+                  >Delay in slots (32–10,000,000)<input
+                    id="delaySlots"
+                    value="140"
+                    inputmode="numeric"
+                /></label>
+              </details>
+              <div id="livePolicy" hidden>
+                <h3>Live key policy</h3>
+                <p id="role"></p>
+                <label id="targetLabel"
+                  >New key fingerprint<input
+                    id="candidate"
+                    maxlength="64"
+                    autocomplete="off"
+                /></label>
+                <div class="choices">
+                  <button id="rotate">Propose rotation</button
+                  ><button id="guardian">Vote for replacement</button
+                  ><button id="accept">Accept with new key</button
+                  ><button id="cancelProposal">Veto and clear votes</button>
+                </div>
+                <small
+                  >Each action stages a proof. Review the vault and full
+                  fingerprint before signing. Two matching guardian votes start
+                  the delay. A primary rotation needs acceptance by the new
+                  key.</small
+                >
+              </div>
               <p id="intent"></p>
               <button id="execute" class="cta"></button>
               <button id="refreshVault">Refresh state</button>

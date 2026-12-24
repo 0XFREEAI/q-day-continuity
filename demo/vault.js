@@ -110,6 +110,8 @@ function discover() {
   );
 }
 function close() {
+  for (const id of ["g0", "g1", "g2", "candidate"]) $(id).value = "";
+  $("livePolicy").hidden = $("roster").hidden = true;
   $("prepare").hidden = false;
   vault?.seed.fill(0);
   vault = null;
@@ -151,7 +153,14 @@ async function connect() {
     w,
     "Install a Wallet Standard extension that supports Solana devnet, then reload.",
   );
-  const { accounts } = await w.features["standard:connect"].connect();
+  const { accounts } = await w.features["standard:connect"]
+    .connect()
+    .catch(() => {
+      throw Error(
+        w.name +
+          " did not connect. Finish wallet setup, unlock it, enable Solana devnet and approve the connection.",
+      );
+    });
   const a = accounts.find(
     (x) =>
       x.chains.includes(chain) && x.features.includes("solana:signTransaction"),
@@ -203,9 +212,9 @@ async function balance() {
   $("identity").textContent = s.a.address + " · " + sol(amount);
   return amount;
 }
-async function make() {
+async function make(separate = false) {
   const s = session;
-  const value = $("amountSol").value.trim();
+  const value = separate ? "0.001" : $("amountSol").value.trim();
   check(
     /^0\.\d{1,9}$/.test(value),
     "Use a decimal amount with up to nine places.",
@@ -215,13 +224,24 @@ async function make() {
     deposit >= 1000000n && deposit <= 10000000n,
     "Choose 0.001 to 0.01 SOL.",
   );
-  const data = await seal(s.publicKey, deposit, $("phrase").value);
+  const data = await seal(
+    s.publicKey,
+    deposit,
+    $("phrase").value,
+    separate
+      ? {
+          frame: new PublicKey($("refFrame").value.trim()),
+          token: new PublicKey($("refToken").value.trim()),
+        }
+      : null,
+  );
   guard(s);
   close();
   expected = data;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
-  a.download = "qday-devnet-" + Date.now() + ".json";
+  a.download =
+    (separate ? "qday-policy-" : "qday-devnet-") + Date.now() + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   status(
@@ -241,9 +261,11 @@ async function open() {
     guard(s);
     close();
     vault = v;
-    v.token = account(v.seed, "token").publicKey;
-    v.mint = account(v.seed, "mint").publicKey;
-    v.frame = sdk.deriveVaultAddresses({ ...v, relay: s.publicKey }).frame;
+    if (!v.separate) {
+      v.token = account(v.seed, "token").publicKey;
+      v.mint = account(v.seed, "mint").publicKey;
+      v.frame = sdk.deriveVaultAddresses({ ...v, relay: s.publicKey }).frame;
+    }
     const pq = derive(v.seed, "recovery");
     const keys = ml_dsa44.keygen(pq);
     pq.fill(0);
@@ -280,7 +302,65 @@ function summary(fields) {
     $("summary").append(dt, dd);
   }
 }
+function parseFingerprint(text) {
+  check(
+    /^[0-9a-f]{64}$/i.test(text),
+    "Enter a 64-character public fingerprint.",
+  );
+  const hash = Buffer.from(text, "hex");
+  check(hash.some(Boolean), "Invalid fingerprint.");
+  return hash;
+}
+function roster(v) {
+  const raw = [0, 1, 2].map((i) => $("g" + i).value.trim());
+  if (!raw.some(Boolean)) return {};
+  const guardians = raw.map(parseFingerprint),
+    delay = BigInt($("delaySlots").value.trim());
+  check(
+    new Set(guardians.map((g) => g.toString("hex"))).size === 3 &&
+      guardians.every((g) => !g.equals(v.hash)),
+    "Use three distinct guardians different from the recovery key.",
+  );
+  check(
+    delay >= 32n && delay <= 10000000n,
+    "Delay must be 32 to 10,000,000 slots.",
+  );
+  return { guardians, delay };
+}
+function roles(v, r, c, slot, fields) {
+  const active = r.keyHash.equals(v.hash),
+    i = c.guardians.findIndex((g) => g.equals(v.hash)),
+    proposed = c.proposed.some(Boolean);
+  const candidate = !c.exit && c.proposed.equals(v.hash);
+  fields.Active = r.keyHash.toString("hex");
+  fields.Delay = c.delay + " slots";
+  fields.Proposed = proposed ? c.proposed.toString("hex") : "None";
+  fields.Ready = c.ready > 0n ? String(c.ready) : "—";
+  c.guardians.forEach((g, j) => {
+    fields["Guardian " + "ABC"[j]] = g.toString("hex");
+    if (c.votes[j].some(Boolean))
+      fields["Vote " + "ABC"[j]] =
+        (c.exitVotes[j] ? "Exit " : "Key ") + c.votes[j].toString("hex");
+  });
+  $("livePolicy").hidden = false;
+  $("role").textContent = active
+    ? "Active recovery key"
+    : i >= 0
+      ? "Guardian " + "ABC"[i]
+      : candidate
+        ? slot < c.ready
+          ? "Wait " + (c.ready - slot) + " slots, then refresh."
+          : "Candidate ready. Accept to replace the active key."
+        : "Inactive key. Share your fingerprint to request rotation or replacement.";
+  $("rotate").hidden = !active;
+  $("guardian").hidden = i < 0;
+  $("targetLabel").hidden = !active && i < 0;
+  $("cancelProposal").hidden =
+    !active || !(proposed || c.votes.some((v) => v.some(Boolean)));
+  $("accept").hidden = !candidate || slot < c.ready;
+}
 async function refresh() {
+  $("roster").hidden = $("livePolicy").hidden = true;
   action = null;
   $("execute").hidden = true;
   const v = vault,
@@ -288,11 +368,31 @@ async function refresh() {
   const amount = await balance();
   const [frame, token] = await rpc.getMultipleAccountsInfo([v.frame, v.token]);
   guard(s);
+  const fields = {
+    Vault: v.frame,
+    Token: v.token,
+    Fingerprint: v.hash.toString("hex"),
+  };
+  if (!frame && v.separate) {
+    summary(fields);
+    $("intent").textContent =
+      "Share your fingerprint with the owner for enrollment. Retain your encrypted file and password.";
+    status("Independent key ready.");
+    return;
+  }
+  if (frame && v.separate) {
+    const record = sdk.decodeVaultFrame(frame);
+    check(token?.owner.equals(sdk.TOKEN_PROGRAM_ID), "Missing vault token.");
+    v.owner = record.owner;
+    v.deposit = record.floors[0];
+    v.mint = new PublicKey(token.data.subarray(0, 32));
+  }
   const own = s.publicKey.equals(v.owner);
-  const fields = { Owner: v.owner, Vault: v.frame, Deposit: sol(v.deposit) };
+  Object.assign(fields, { Owner: v.owner, Deposit: sol(v.deposit) });
   let note;
   if (!frame) {
     check(own, "Connect the original wallet to register this vault.");
+    $("roster").hidden = false;
     action = token ? "Register vault" : "Create vault";
     note =
       (token
@@ -309,9 +409,9 @@ async function refresh() {
     } = await sdk.readVault(base(v, s));
     guard(s);
     check(
-      !config &&
+      (config || !v.separate) &&
         r.owner.equals(v.owner) &&
-        r.keyHash.equals(v.hash) &&
+        (config || r.keyHash.equals(v.hash)) &&
         r.floors[0] === v.deposit &&
         r.floors[1] === 100n &&
         t?.owner.equals(sdk.TOKEN_PROGRAM_ID) &&
@@ -325,6 +425,13 @@ async function refresh() {
       State: r.migrated ? "Recovered" : locked ? "Locked" : "Registered",
       Proof: (prefix?.length || 0) + " / 3732 bytes",
     });
+    if (config && !r.migrated && locked) roles(v, r, config, slot, fields);
+    if (config && !locked) {
+      fields.Delay = config.delay + " slots";
+      config.guardians.forEach(
+        (g, i) => (fields["Guardian " + "ABC"[i]] = g.toString("hex")),
+      );
+    }
     if (r.migrated) {
       const dest = new PublicKey(t.data.subarray(32, 64));
       check(
@@ -336,7 +443,9 @@ async function refresh() {
       fields.Claim = r.recovered;
       note =
         "Recovery complete. The frame records the payout and the token account belongs to the recipient.";
-    } else if (!locked) {
+    } else if (!r.keyHash.equals(v.hash))
+      note = "Only the active key can lock or recover funds.";
+    else if (!locked) {
       if (slot >= r.cutoff)
         note =
           "Registration expired before locking. No SOL deposit was made. Create a new backup to start again.";
@@ -445,6 +554,7 @@ async function execute() {
   const ref = base(v, s);
   let plan;
   if (requested.includes("vault")) {
+    const options = roster(v);
     if (requested === "Create vault") {
       status("Approve test mint and account creation.");
       await setup(v, s);
@@ -456,6 +566,7 @@ async function execute() {
       mint: v.mint,
       deposit: v.deposit,
       keyHash: v.hash,
+      ...options,
       cutoff,
     });
   } else {
@@ -479,6 +590,46 @@ async function execute() {
     }
   }
   guard(s);
+  await submit(plan, s, requested);
+}
+async function policyAction(action) {
+  const s = session,
+    v = vault;
+  const candidate =
+    action === "veto"
+      ? undefined
+      : action === "accept"
+        ? v.hash
+        : parseFingerprint($("candidate").value.trim());
+  await refresh();
+  guard(s);
+  check(
+    !$("livePolicy").hidden &&
+      !$(action === "veto" ? "cancelProposal" : action).hidden,
+    "Policy changed. Refresh and check the selected key.",
+  );
+  const pq = derive(v.seed, "recovery"),
+    keys = ml_dsa44.keygen(pq);
+  pq.fill(0);
+  let plan;
+  try {
+    plan = await sdk.createVaultPlan({
+      ...base(v, s),
+      action,
+      candidate,
+      recoveryPublicKey: keys.publicKey,
+      signProof: (m) =>
+        ml_dsa44.sign(m, keys.secretKey, { extraEntropy: false }),
+      cacheSigner: account(v.seed, "cache/" + s.a.address),
+    });
+  } finally {
+    keys.secretKey.fill(0);
+  }
+  guard(s);
+  await submit(plan, s, action);
+  $("candidate").value = "";
+}
+async function submit(plan, s, requested) {
   const steps = plan.transactions.length;
   status("Approve transaction 1 of " + steps + ".");
   await sdk.sendPlan({
@@ -533,7 +684,10 @@ registry.on("register", discover);
 registry.on("unregister", discover);
 discover();
 bind("connect", connect);
-bind("make", make);
+bind("make", () => make());
+bind("makeKey", () => make(true));
+for (const id of ["rotate", "accept", "guardian", "cancelProposal"])
+  bind(id, () => policyAction(id === "cancelProposal" ? "veto" : id));
 bind("file", open, "onchange");
 $("openFile").onclick = () => $("file").click();
 bind("execute", execute);
