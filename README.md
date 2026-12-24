@@ -1,90 +1,116 @@
+<a href="https://0xfreeai.github.io/q-day-continuity/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/media/still.png">
+    <img width="100%" src=".github/media/continuity.gif" alt="Q-Day Continuity · Post-quantum vault recovery on Solana devnet. Enroll, lock, recover, verify. Open the interactive lab.">
+  </picture>
+</a>
+
+<p align="center">
+  <a href="https://0xfreeai.github.io/q-day-continuity/"><b>Open recovery lab</b></a> &nbsp; · &nbsp;
+  <a href="docs/sdk.md">SDK guide</a> &nbsp; · &nbsp;
+  <a href="docs/architecture.md">Architecture</a> &nbsp; · &nbsp;
+  <a href="docs/sdk-devnet.md">Transaction records</a> &nbsp; · &nbsp;
+  <a href="https://www.npmjs.com/package/@qdayguy/q-day-continuity">npm</a>
+</p>
+
 # Q-Day Continuity
 
 [![CI](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/ci.yml/badge.svg)](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/ci.yml) [![Devnet lab](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/devnet-lab.yml/badge.svg)](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/devnet-lab.yml) [![npm version](https://img.shields.io/npm/v/%40qdayguy%2Fq-day-continuity)](https://www.npmjs.com/package/@qdayguy/q-day-continuity) [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A Solana devnet reference implementation for recovery of assets enrolled in a vault before the original wallet becomes unavailable. The SDK includes ML-DSA-44 proof preparation, staged proof uploads, key rotation, guardian fallback, transaction planning, and finalized receipt verification.
+Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL and tokens without the original wallet’s signature**. The owner sets up a separate ML-DSA-44 recovery key while the wallet still works. At recovery, that key authorizes a specific destination and the new wallet signs the claim.
 
-**Status:** experimental, devnet only. No independent security audit has been completed. Do not use for mainnet custody or production assets.
+> [!IMPORTANT]
+> **Solana devnet only · SDK 0.3.0-rc.1 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
-- [Interactive receipt and proof lab](https://0xfreeai.github.io/q-day-continuity/)
-- [npm package](https://www.npmjs.com/package/@qdayguy/q-day-continuity)
-- [Architecture, invariants, and trust boundaries](docs/architecture.md)
-- [SDK API and installation notes](docs/sdk.md)
-- [Finalized devnet test records](docs/sdk-devnet.md)
-- [Security and mainnet review](docs/mainnet-review.md)
+## Follow a real recovery
 
-## Design
+At slot **536,586,623**, the owner locked 0.001 devnet SOL and a token account holding 100 raw units. The test exercised a veto, a key rotation and a delayed guardian replacement. At slot **536,587,405**, the new wallet received the SOL and became the authority on the same token account. The balance stayed at 100 raw units.
 
-A lost key cannot approve its own replacement. This project tests a recovery path enrolled while the original wallet still works. The owner registers a vault, chooses a recovery key, optionally binds guardian fingerprints, and locks eligible assets. A later recovery claim is authorized by the recovery path and destination wallet. The original wallet does not sign the claim.
+[Inspect the signed transactions](docs/sdk-devnet.md) or [open the lab](https://0xfreeai.github.io/q-day-continuity/#lab) to check saved records and try changing the destination of a locally signed proof. Neither requires a wallet connection.
 
-The implementation keeps proof staging, vault policy, transaction submission, and receipt verification explicit. Applications must authenticate the program and account state, control signer UX and key storage, and define which assets users may enroll.
+[![Claim slots relative to each vault’s cutoff. Guardian early exit occurred 1,263 slots before cutoff. Delayed recovery occurred 481 slots after cutoff.](.github/media/claims.svg)](docs/sdk-devnet.md)
 
-## SDK surface
+| Devnet run | Lock slot | Cutoff | Claim slot |
+| --- | ---: | ---: | ---: |
+| Delayed recovery | [536586623](https://explorer.solana.com/tx/3MkfHeajcR4roZrhy5S8BE7u59YSzzJpcmDQaMLjo8ox7DxVE32wATPUmrdUdJDbssaAUPjH1BzHjFC8UeAweoXu?cluster=devnet) | 536586924 | [536587405](https://explorer.solana.com/tx/52HUoNEa2yj6fyz3QeicxgCn2QjLQ74thWvxNF9FrXQDPAdN7oUiUfWtmZyS4geKRqkuoAvf82XvJUtS83nYupQ8?cluster=devnet) |
+| Guardian early exit | [536586969](https://explorer.solana.com/tx/5yGXKRVmiq8WGpqPPrgVAPNJypJzQqREKRoJpKrR6DMvUybCVNA37abYh8TMyKsQH44LpxNA7owMULHRj5DUJmmF?cluster=devnet) | 536588607 | [536587344](https://explorer.solana.com/tx/5xr28rqPVc1nJUYtigpqrYy99DpEfiDTTFRAPB5FHjcStPwYEb5HPUtk8EMtoJHC5Cr5XpRsQbjAHJRB5UYURZ9e?cluster=devnet) |
 
-| Entry point | Use |
-| --- | --- |
-| `@qdayguy/q-day-continuity` | Identity envelopes, message construction, proof preparation, and core protocol helpers |
-| `@qdayguy/q-day-continuity/client` | Solana vault account decoding, instruction plans, wallet signing, and workflow submission |
-| `@qdayguy/q-day-continuity/devnet` | Devnet transaction receipt verification and browser-compatible proof helpers |
+The graph uses each vault’s own cutoff as zero. The offsets describe policy timing. They do not measure transaction latency. An earlier run stopped after an RPC rate limit and left test assets locked. [Read the incident and reproduction notes](docs/sdk-devnet.md).
 
-The vault client supports enrollment and locking, resumable staged proofs, recovery, key rotation, veto, delayed guardian replacement, and guardian-approved early exit. `sendPlan` validates signer roles and reports transaction progress. Callers should reconcile reported signatures and on-chain state after ambiguous RPC errors before retrying a multi-transaction workflow.
+## Verify the delayed claim in Node.js
 
-## Install
-
-Requires Node.js 22 or later. Node.js 26 is recommended for native ML-DSA support.
+Use Node 22 or later. For the full signing workflow, use Node 26. Review the [consumer dependency overrides](docs/sdk.md#install-a-local-build) before installing. npm ignores overrides defined inside a dependency.
 
 ```sh
-npm install @qdayguy/q-day-continuity
+npm install @qdayguy/q-day-continuity@0.3.0-rc.1 @solana/web3.js@1.98.4
 ```
 
-The package depends on `@solana/web3.js` 1.98.4. npm audit currently reports moderate advisories through its `jayson` dependency. The repository pins patched transitive versions with npm overrides. Overrides in a library’s `package.json` do not apply to downstream consumers. Review your application’s dependency tree and lockfile before adopting the SDK.
-
-## Example
-
-This example assumes the caller has already authenticated the vault frame, derived and checked the recovery proof, and obtained explicit signer approval. `saveCheckpoint` should persist public transaction IDs and blockhash validity data only. Never persist private keys in checkpoints.
+Save this as `verify.mjs` and run `node verify.mjs`. It only reads finalized devnet transactions.
 
 ```js
-import {
-  createRecoveryPlan,
-  sendPlan,
-} from "@qdayguy/q-day-continuity/client";
+import * as web3 from "@solana/web3.js";
+import { verifyDevnetRecovery } from "@qdayguy/q-day-continuity/devnet";
 
-const plan = await createRecoveryPlan({
-  connection,
-  frame,
-  token,
-  tokenProgram,
-  destination,
-  relay: relayWallet.publicKey,
-  wallet: destinationWallet,
-  recoveryKey,
-  recoverySignature,
+const receipt = await verifyDevnetRecovery(web3, {
+  lock: "3MkfHeajcR4roZrhy5S8BE7u59YSzzJpcmDQaMLjo8ox7DxVE32wATPUmrdUdJDbssaAUPjH1BzHjFC8UeAweoXu",
+  claim: "52HUoNEa2yj6fyz3QeicxgCn2QjLQ74thWvxNF9FrXQDPAdN7oUiUfWtmZyS4geKRqkuoAvf82XvJUtS83nYupQ8",
 });
 
-const signatures = await sendPlan({
-  connection,
-  plan,
-  wallet: relayWallet,
-  signers: [destinationWallet, recoveryKey],
-  onProgress: saveCheckpoint,
+console.table({
+  slot: receipt.claimSlot,
+  destination: receipt.destination,
+  lamports: receipt.lamports,
+  rawTokenUnits: receipt.rawAmount,
 });
 ```
 
-Use [the complete SDK guide](docs/sdk.md) for input formats, proof requirements, signer roles, recovery behavior, and failure reconciliation.
+Expect slot `536587405`, destination `CMRo…zxY8`, `1000000` lamports and `100` raw token units. The [verifier](src/devnet.js) checks signed transaction bytes, signer roles, the vault address and asset changes. Finality and execution metadata come from RPC. If history expires, use the [saved fixtures](demo/public/records) for offline checks.
 
-## Devnet evidence
+## How the vault changes hands
 
-Two disposable-asset recovery workflows finalized on Solana devnet. One exercised rotation, veto, guardian replacement approval, and delayed recovery. The other exercised guardian-approved early exit. Receipt checks verified the SOL payout and the token account’s destination authority and unchanged test-token amount. Transaction links and slots are in [the devnet report](docs/sdk-devnet.md).
+```mermaid
+flowchart TD
+  A["Owner enrolls a recovery key"] --> B["Lock SOL and token authority in the vault"]
+  B --> C{"Claim timing"}
+  C -->|After cutoff| D["Active key signs recovery"]
+  C -->|At or before cutoff| E["2 of 3 guardians approve the destination"]
+  E --> F["Wait for readiness · active key signs exit"]
+  D --> G["Destination wallet signs the transaction"]
+  F --> G
+  G --> H["Program verifies the proof and policy"]
+  H --> I["Pay SOL and update token authority"]
+  classDef vault fill:#112b31,stroke:#5deac1,color:#d8fff4
+  classDef policy fill:#241c40,stroke:#b498ff,color:#f2ecff
+  class B,H,I vault
+  class C,E,F policy
+```
 
-These runs validate only the recorded scenarios. They do not demonstrate performance under sustained congestion or prove that arbitrary DeFi positions can be recovered.
+**Key replacement and early exit are separate votes.** Two guardians can nominate the same replacement key. After the delay, the candidate proves possession. The active key can veto a pending replacement. Early exit instead binds votes to the payout address and still needs the active recovery key.
 
-## Run locally
+**Proof uploads can resume.** The SDK splits the 1,312-byte public key and 2,420-byte signature into five chunks. On restart it compares the uploaded prefix with the original proof. The final vault action releases the verifier cache in the same transaction. After a timeout, check the transaction ID and frame before rebuilding a plan.
+
+[Policy rules](docs/policy-v5.md) · [Account and signer diagrams](docs/architecture.md) · [Complete devnet client](tools/sdk-devnet.mjs)
+
+## Developer reference
+
+| Build or inspect | Start here |
+| --- | --- |
+| Identity envelopes, commitments and proof preparation | [SDK exports](src/index.js) · [Logical qID model](docs/protocol.md) |
+| Enrollment, recovery plans and wallet signing | [Client types](src/client.d.ts) · [Implementation](src/client.js) |
+| Browser receipt verification and proof encoding | [Devnet types](src/devnet.d.ts) · [Lab source](demo/main.js) |
+| On-chain accounts, instructions and wire formats | [Anchor program](programs/qday/src/lib.rs) · [Wire crate](crates/wire/src/lib.rs) |
+| Token-2022, Orca and Raydium test cases | [Integration reports and limitations](docs/devnet-integrations.md) |
+| Upgrade governance and recovery operations | [Signer rehearsal](docs/custody-rehearsal.md) · [RPC drills](docs/public-rpc.md) · [Host outage](docs/host-outage.md) |
+
+<details>
+<summary><b>Build the SDK and reproduce the browser checks</b></summary>
+
+From a fresh checkout with Node 26 and Chrome installed, run
 
 ```sh
 npm ci --ignore-scripts
 npm test
 npm run check
-
 cd demo
 npm ci --ignore-scripts
 npm run build
@@ -92,24 +118,18 @@ node check.mjs
 node browser.mjs
 ```
 
-`node browser.mjs` checks saved transaction records, rejects altered records, exercises the local proof sandbox, and checks responsive layouts. `LIVE=1 node browser.mjs` also requests a live devnet verification.
+The record checks include altered fixtures and browser-to-Node interoperability. The browser suite deliberately disconnects RPC to exercise failure handling. Set `LIVE=1` to request a live check first.
 
-## Repository map
+To rebuild the README animation, run `node render-readme.mjs` in `demo/` after the build with FFmpeg on your path. [View a still frame](.github/media/still.png).
 
-- `src/` — protocol, proof, Solana helpers, and SDK clients
-- `programs/` — Anchor programs and on-chain policy
-- `demo/` — public browser lab and regression checks
-- `docs/` — SDK references, test evidence, threat and deployment limitations
-- `tools/sdk-devnet.mjs` — disposable devnet workflow rehearsal
+</details>
 
-## Security boundary
+## Security model
 
-This code has not received an independent security audit. The devnet program, upgrade governance, signer custody, guardian independence, RPC data, and application integration are all trust assumptions. ML-DSA-44 signatures do not make Solana or every connected program quantum resistant.
+- **Custody** covers deposited lamports and one enrolled token account. Assets left in the original wallet remain outside the vault. External protocols must handle their own position state.
+- **Recovery** depends on independent key custody. A compromised primary can obstruct fallback. Guardians under common control weaken the quorum.
+- **ML-DSA-44** protects the recovery authorization. Solana transaction signing, consensus, upgrade authority and RPC remain separate trust assumptions. The generic qID model does not confer on-chain ownership.
 
-Recovery only covers assets deliberately enrolled in the vault before the original wallet becomes unavailable. It does not recover an arbitrary wallet or automatically migrate every DeFi position. Use disposable devnet assets only.
+[Report a security issue privately](SECURITY.md) · [Audit scope](docs/audit-brief.md) · [Release history](CHANGELOG.md)
 
-See [SECURITY.md](SECURITY.md) for vulnerability reporting and [the mainnet review](docs/mainnet-review.md) for current production gaps.
-
-## License and authorship
-
-Apache-2.0. Author: **0xFree**.
+Maintained by **0xFree** · [Apache-2.0](LICENSE)

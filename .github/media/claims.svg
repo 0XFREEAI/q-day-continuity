@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 284" width="1100" height="284" role="img" aria-labelledby="title desc">
+  <title id="title">Claim slot relative to each vault cutoff</title>
+  <desc id="desc">Early exit occurred 1,263 slots before cutoff. Delayed recovery occurred 481 slots after cutoff.</desc>
+  <rect width="1100" height="284" rx="16" fill="#080e19"/>
+  <g font-family="monospace" font-size="17" fill="#abbad3">
+    <text x="36" y="44" fill="#f2f7ff" font-weight="bold">CLAIM TIMING</text>
+    <text x="1064" y="44" text-anchor="end">SOLANA DEVNET   /   SLOTS</text>
+    <path d="M36 65H1064 M320 94V225 M480 94V225 M640 94V225 M960 94V225" stroke="#273549"/>
+    <path d="M800 87V228" stroke="#e1ecff" stroke-width="2" stroke-dasharray="5 4"/>
+    <g text-anchor="middle">
+      <text x="320" y="256">−1,500</text><text x="480" y="256">−1,000</text><text x="640" y="256">−500</text>
+      <text x="800" y="256" fill="#fff">Cutoff</text><text x="960" y="256">+500</text>
+    </g>
+    <g font-size="21" font-family="Arial,sans-serif" fill="#f2f7ff">
+      <text x="36" y="134">Guardian early exit</text><text x="36" y="205">Delayed recovery</text>
+    </g>
+    <path d="M396 126H800" stroke="#ba99ff" stroke-width="7"/>
+    <circle cx="396" cy="126" r="10" fill="#ba99ff"/>
+    <path d="M800 197H954" stroke="#64f1c6" stroke-width="7"/>
+    <circle cx="954" cy="197" r="10" fill="#64f1c6"/>
+    <text x="373" y="133" text-anchor="end" fill="#d5c2ff" font-size="21">−1,263</text>
+    <text x="977" y="204" fill="#64f1c6" font-size="21">+481</text>
+  </g>
+</svg>
