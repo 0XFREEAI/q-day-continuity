@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 26
+      - run: npm ci --ignore-scripts
       - run: npm test && npm run check
       - run: npm ci --ignore-scripts && npm audit --audit-level=high && node check.mjs && npm run build && node browser.mjs
         working-directory: demo

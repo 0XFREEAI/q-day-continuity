@@ -13,3 +13,4 @@ export function fetchDevnetPair(ids: SignaturePair, options?: {signal?: AbortSig
 export function verifyDevnetPair(web3: Web3Adapter, ids: SignaturePair, pair: unknown): DevnetReceipt;
 export function verifyDevnetRecovery(web3: Web3Adapter, ids: SignaturePair, options?: {signal?: AbortSignal}): Promise<DevnetReceipt>;
 export function vaultPayload(action: "lock" | "recover", fields: Parameters<typeof import("./index.js").vaultMessage>[1]): Uint8Array;
+export function base58(bytes: Uint8Array): string;

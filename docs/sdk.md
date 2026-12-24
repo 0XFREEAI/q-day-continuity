@@ -1,4 +1,4 @@
-# Q-Day SDK · 0.2.0-rc.1
+# Q-Day SDK · 0.3.0-rc.1
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
@@ -9,10 +9,21 @@ for development, pending independent review. Use disposable test assets only.
 ## Install a local build
 
 From the repository root run `npm pack`. In your consumer project install
-the resulting tarball and the optional web3 adapter.
+the resulting tarball. Web3.js is included as a dependency.
+
+npm ignores a dependency's overrides. A clean install without overrides
+reported moderate advisories through Web3.js and jayson, including
+[this stream-json advisory](https://github.com/advisories/GHSA-528h-pc64-c93x).
+For a new Node 26 test project, merge the following into the **root**
+package.json before installing. These pins cross major versions. Test
+other consumers of jayson separately. Commit your lockfile and rerun npm audit.
+
+```json
+{"overrides":{"jayson":{"uuid":"11.1.1","stream-json":"3.9.1"}}}
+```
 
 ```sh
-npm install /path/to/opengrant-q-day-continuity-0.2.0-rc.1.tgz @solana/web3.js@1.98.4
+npm install /path/to/opengrant-q-day-continuity-0.3.0-rc.1.tgz
 ```
 
 ## Verify a real recovery
@@ -79,3 +90,74 @@ Version 0.2 rejects noncanonical envelopes, invalid JSON snapshot values,
 duplicate key IDs, unpaired surrogate identity strings and colons in namespaces.
 Represent large token amounts as decimal strings. Preserve the canonical
 encoding from the original signer. Review legacy inputs before upgrading.
+
+## Execute a vault workflow on devnet
+
+Use the Node 26 client with a trusted devnet Connection, an independent
+relay wallet with signTransaction, and the owner or destination wallet
+as a co-signer. The complete [disposable rehearsal](../tools/sdk-devnet.mjs)
+uses a dedicated test payer and creates a mint and token account.
+Keep all production material outside the rehearsal.
+
+```js
+import * as sdk from "@opengrant/q-day-continuity/client";
+import {createHash} from "node:crypto";
+
+export async function protect({connection,wallet,ownerWallet,token,mint,
+  cutoff,deposit,guardians,recoveryPublicKey,signProof}) {
+  const relay=wallet.publicKey, owner=ownerWallet.publicKey;
+  const keyHash=createHash("sha256").update(recoveryPublicKey).digest();
+  const base={connection,wallet,relay,owner,token,signers:[ownerWallet]};
+  const {frame}=await sdk.enrollVault({...base,mint,cutoff,deposit,keyHash,
+    guardians,delay:140n});
+  return sdk.lockVault({...base,frame,recoveryPublicKey,signProof});
+}
+
+export async function restore({connection,wallet,frame,token,newWallet,
+  recoveryPublicKey,signProof}) {
+  return sdk.recoverVault({connection,wallet,relay:wallet.publicKey,
+    frame,token,destination:newWallet.publicKey,signers:[newWallet],
+    recoveryPublicKey,signProof});
+}
+```
+
+Use bigint lamports and slot numbers. The example delay is for testing.
+Supply three distinct guardian fingerprints and verify control independently.
+Enrollment registers the token and optional policy in one transaction.
+Lock before cutoff. If locking fails, retain the registration address and
+inspect readVault before proceeding. After cutoff, a normal recovery needs
+the current ML-DSA key and destination wallet. The application must
+authenticate the user's intended mint, asset amount, deposit, policy and
+destination before authorizing the digest. The SDK uses the domain stored
+in the current frame, including changes made by policy actions.
+
+Use applyPolicy with rotate, veto, guardian, accept, exit-vote or exit.
+Candidates are 32-byte fingerprints for key changes and raw destination
+bytes for exit votes. Acceptance requires the replacement key. An early
+exit requires a matching delayed quorum plus the current primary key.
+The slot clock can advance while an upload is in progress.
+
+### Interruptions and fees
+
+Inspect createEnrollmentPlan, createLockPlan, createRecoveryPlan or
+createVaultPlan before submission. Use trusted plans only. A relay funds
+rent for proof storage and a 20,616-byte verifier cache. The last transaction
+releases the cache atomically with the vault action. Securely retain the
+original signature and cache signer for a resumable session. Rebuild with
+the same recoverySignature and cacheSigner after checking chain state.
+An existing upload must match the signed bytes exactly. Fresh randomized
+signatures can differ even on the same message. buildCancel and buildRelease
+return explicit refund instructions for abandoned uploads and prepared caches.
+
+sendPlan checks all required signer roles before submission. Use onProgress
+to persist each signed transaction ID and validity window. The client may
+rebroadcast identical bytes once after a transport failure. On ambiguous
+confirmation reconcile the ID against finalized history and check the frame,
+upload and cache before retrying. Never blindly restart a multi-step action.
+The default confirmation is confirmed. Request finalized for stronger
+confirmation, allowing more time before cutoff. A caller's AbortSignal stops
+further submissions and cannot undo transactions already sent.
+
+The package targets the deployed devnet vault. It does not support mainnet
+custody. The SDK delegates key generation, backup, protection and signing to
+the caller. No production security audit has been completed.

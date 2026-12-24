@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc.1
+
+- Add the devnet vault client, TypeScript declarations and wallet signing.
+- Support resumable proof uploads, key rotation, veto, guardian fallback and early exit.
+- Verify recovery receipts with atomic cache release. Web3.js is now a runtime dependency.
+- See the [two finalized devnet runs](docs/sdk-devnet.md).
+
 ## 0.2.0-rc.1
 
 - Add browser and Node devnet receipt checks and a public recovery lab.

@@ -17,6 +17,8 @@ The SDK models a stable logical identity (`qID`), a slot-anchored Freeze-Frame, 
 
 [Open the interactive recovery lab](https://0xfreeai.github.io/q-day-continuity/) · [SDK installation and examples](docs/sdk.md)
 
+[Download SDK 0.3.0-rc.1](https://github.com/0XFREEAI/q-day-continuity/releases/tag/v0.3.0-rc.1) · [Verify both vault workflows](docs/sdk-devnet.md)
+
 ### Devnet integrations
 
 The [integration report](docs/devnet-integrations.md) covers the devnet

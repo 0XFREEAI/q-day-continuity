@@ -51,6 +51,8 @@ function transaction(web3, entry, id, discriminator) {
   check(sig.length === 64 && base58(sig) === id, "Signature mismatch");
   const keys = msg.accountKeys.map(String);
   const instructions = msg.instructions.filter(i=>keys[i.programIdIndex]===DEVNET_PROGRAM);
+  if(instructions.length===2 && instructions[1].data==="gkXf8BJGaXp" &&
+     instructions[1].accounts.join(",") === [instructions[0].accounts[6],instructions[0].accounts[5]].join(",")) instructions.pop();
   check(instructions.length === 1 && instructions[0].data === discriminator, "Unexpected vault instruction");
   const [vault,signer,token,program] = instructions[0].accounts;
   check([vault,signer,token,program].every(n=>integer(n) && n<keys.length) &&
@@ -75,7 +77,7 @@ function transaction(web3, entry, id, discriminator) {
     before:balance("pre"),after:balance("post"),deposit:delta(vault),payout:delta(signer)};
 }
 
-function base58(bytes) {
+export function base58(bytes) {
   const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   let n = 0n, result = "";
   for (const b of bytes) n = n*256n + BigInt(b);

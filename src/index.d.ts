@@ -66,3 +66,4 @@ export interface SolanaInstructionPlan {
 export function buildFreezeFramePlan(input: { programId: string; qid: string; cutOffSlot: number; stateCommitment: string; recoveryKeyIds?: string[] }): SolanaInstructionPlan;
 export function buildRecoveryPlan(input: { programId: string; freezeFrame: FreezeFrame; recovery: RecoveryRequest }): SolanaInstructionPlan;
 export function prepareVaultProof(action: "lock" | "recover", fields: Parameters<typeof vaultMessage>[1], publicKey: Uint8Array, signature: Uint8Array): {message: Uint8Array; chunks: ReturnType<typeof pqChunks>};
+export * from "./client.js";

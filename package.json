@@ -1,6 +1,6 @@
 {
   "name": "@opengrant/q-day-continuity",
-  "version": "0.2.0-rc.1",
+  "version": "0.3.0-rc.1",
   "description": "A protocol-neutral SDK for Solana post-quantum identity continuity, freeze-frame recovery, and state-preservation proofs.",
   "author": "0xFree",
   "repository": {
@@ -36,27 +36,32 @@
     "./devnet": {
       "types": "./src/devnet.d.ts",
       "import": "./src/devnet.js"
+    },
+    "./client": {
+      "types": "./src/client.d.ts",
+      "import": "./src/client.js"
     }
   },
   "types": "./src/index.d.ts",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/continuity.js && node --check src/state.js && node --check src/protocol.js && node --check src/solana.js && node --check src/devnet.js && node --check src/mldsa.js && node --check src/pq.js && node --check src/positions.js"
+    "check": "node --check src/index.js && node --check src/client.js && node --check src/continuity.js && node --check src/state.js && node --check src/protocol.js && node --check src/solana.js && node --check src/devnet.js && node --check src/mldsa.js && node --check src/pq.js && node --check src/positions.js"
   },
   "engines": {
     "node": ">=22"
   },
   "license": "Apache-2.0",
-  "peerDependencies": {
-    "@solana/web3.js": "^1.98.4"
-  },
-  "peerDependenciesMeta": {
-    "@solana/web3.js": {
-      "optional": true
-    }
-  },
   "publishConfig": {
     "access": "public",
     "tag": "next"
+  },
+  "overrides": {
+    "jayson": {
+      "uuid": "11.1.1",
+      "stream-json": "3.9.1"
+    }
+  },
+  "dependencies": {
+    "@solana/web3.js": "1.98.4"
   }
 }
