@@ -51,7 +51,7 @@ Two disposable-asset workflows finalized on Solana devnet. The delayed path exer
 
 ```sh
 # Download the .tgz asset from the GitHub release page, then:
-npm install ./opengrant-q-day-continuity-0.3.0-rc.1.tgz
+npm install ./qdayguy-q-day-continuity-0.3.0-rc.1.tgz
 ```
 
 For clean consumer installs, the root project's documented npm overrides are required to address moderate advisories in transitive `jayson` dependencies. See [installation and compatibility notes](docs/sdk.md) before adding the package to another project.
@@ -60,7 +60,7 @@ For clean consumer installs, the root project's documented npm overrides are req
 import {
   createRecoveryPlan,
   sendPlan,
-} from "@opengrant/q-day-continuity/client";
+} from "@qdayguy/q-day-continuity/client";
 
 const plan = await createRecoveryPlan({
   connection,

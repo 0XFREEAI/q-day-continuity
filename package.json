@@ -1,5 +1,5 @@
 {
-  "name": "@opengrant/q-day-continuity",
+  "name": "@qdayguy/q-day-continuity",
   "version": "0.3.0-rc.1",
   "description": "A protocol-neutral SDK for Solana post-quantum identity continuity, freeze-frame recovery, and state-preservation proofs.",
   "author": "0xFree",

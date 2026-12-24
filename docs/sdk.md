@@ -23,14 +23,14 @@ other consumers of jayson separately. Commit your lockfile and rerun npm audit.
 ```
 
 ```sh
-npm install /path/to/opengrant-q-day-continuity-0.3.0-rc.1.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.1.tgz
 ```
 
 ## Verify a real recovery
 
 ```js
 import * as web3 from "@solana/web3.js";
-import {verifyDevnetRecovery} from "@opengrant/q-day-continuity/devnet";
+import {verifyDevnetRecovery} from "@qdayguy/q-day-continuity/devnet";
 
 const receipt = await verifyDevnetRecovery(web3, {
   lock: "b9CYojfZvRnBWNArXsynLzYxdQX6p4MkwsUx8GPKVt3rauV9kqt4GywJpv3s8ucAMTg6gbAEEamVVxrXYnisChf",
@@ -57,7 +57,7 @@ on any result. Position labels refer to known fixtures. See the
 ## Prepare an externally signed vault proof
 
 ```js
-import {vaultMessage, prepareVaultProof} from "@opengrant/q-day-continuity";
+import {vaultMessage, prepareVaultProof} from "@qdayguy/q-day-continuity";
 
 export async function prepareClaim(fields, publicKey, signExternally) {
   const digest = vaultMessage("recover", fields);
@@ -100,7 +100,7 @@ uses a dedicated test payer and creates a mint and token account.
 Keep all production material outside the rehearsal.
 
 ```js
-import * as sdk from "@opengrant/q-day-continuity/client";
+import * as sdk from "@qdayguy/q-day-continuity/client";
 import {createHash} from "node:crypto";
 
 export async function protect({connection,wallet,ownerWallet,token,mint,

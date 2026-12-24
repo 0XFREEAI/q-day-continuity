@@ -10,8 +10,8 @@ import {
   TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import * as sdk from "@opengrant/q-day-continuity/client";
-import { verifyDevnetRecovery } from "@opengrant/q-day-continuity/devnet";
+import * as sdk from "@qdayguy/q-day-continuity/client";
+import { verifyDevnetRecovery } from "@qdayguy/q-day-continuity/devnet";
 import * as web3 from "@solana/web3.js";
 
 let nextRead = 0;
