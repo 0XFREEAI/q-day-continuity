@@ -475,3 +475,4 @@ $("veto").onclick = () => {
 };
 policy();
 replay();
+import "./vault.js";

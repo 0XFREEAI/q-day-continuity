@@ -1,0 +1,545 @@
+import {
+  Connection,
+  PublicKey,
+  Transaction,
+  TransactionInstruction,
+  SystemProgram,
+} from "@solana/web3.js";
+import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { getWallets } from "@wallet-standard/app";
+import * as sdk from "@qdayguy/q-day-continuity/client";
+import { seal, unseal, derive, account } from "./backup.js";
+const $ = (id) => document.getElementById(id),
+  chain = "solana:devnet",
+  registry = getWallets();
+const wait = (n) => new Promise((resolve) => setTimeout(resolve, n));
+let nextRequest = 0;
+const rpc = new Connection("https://api.devnet.solana.com", {
+  commitment: "confirmed",
+  disableRetryOnRateLimit: true,
+  fetch: async (url, opts) => {
+    for (let i = 0; ; i++) {
+      const now = Date.now(),
+        start = Math.max(now, nextRequest);
+      nextRequest = start + 500;
+      await wait(start - now);
+      const result = await fetch(url, opts);
+      if (result.status !== 429 || i >= 4) return result;
+      await result.body?.cancel();
+      await wait(4000 * (i + 1));
+    }
+  },
+});
+const check = (x, m) => {
+  if (!x) throw Error(m);
+};
+async function network() {
+  check(
+    (await rpc.getGenesisHash()) === sdk.DEVNET_GENESIS_HASH,
+    "Wrong cluster. Devnet required.",
+  );
+}
+const url = (kind, id) =>
+  "https://explorer.solana.com/" + kind + "/" + id + "?cluster=devnet";
+function link(kind, id, text) {
+  const a = document.createElement("a");
+  a.target = "_blank";
+  a.rel = "noreferrer";
+  a.href = url(kind, id);
+  a.textContent = text;
+  return a;
+}
+function status(s, error = false) {
+  $("feedback").textContent = s;
+  $("feedback").dataset.error = String(error);
+}
+let pending = false,
+  providers = [],
+  session,
+  vault,
+  action,
+  expected,
+  off;
+const sol = (n) => Number(n) / 1e9 + " SOL";
+function history(id, label) {
+  $("activity").hidden = false;
+  $("history").prepend(link("tx", id, label + " · " + id.slice(0, 10) + " ↗"));
+}
+// HTTP confirmation avoids opening a second RPC connection and checks blockhash expiry.
+async function confirm({ signature, lastValidBlockHeight }, commitment) {
+  for (let i = 0; i < 80; i++) {
+    const state = (
+      await rpc.getSignatureStatuses([signature], {
+        searchTransactionHistory: i > 16,
+      })
+    ).value[0];
+    if (
+      state?.err ||
+      state?.confirmationStatus === "finalized" ||
+      (commitment === "confirmed" && state?.confirmationStatus === "confirmed")
+    )
+      return { value: { err: state.err } };
+    if (
+      i % 8 === 7 &&
+      (await rpc.getBlockHeight("confirmed")) > lastValidBlockHeight &&
+      !state
+    )
+      break;
+    await wait(1100);
+  }
+  throw Error(
+    "Confirmation uncertain. Check the transaction in Explorer before retrying.",
+  );
+}
+rpc.confirmTransaction = confirm;
+function discover() {
+  if (session) return;
+  providers = registry
+    .get()
+    .filter(
+      (w) =>
+        w.features["standard:connect"] &&
+        w.features["solana:signTransaction"] &&
+        w.chains.includes(chain),
+    );
+  $("provider").replaceChildren(
+    ...(providers.length
+      ? providers.map((w, i) => new Option(w.name, i))
+      : [new Option("No devnet wallet found", "")]),
+  );
+}
+function close() {
+  $("prepare").hidden = false;
+  vault?.seed.fill(0);
+  vault = null;
+  action = null;
+  expected = null;
+  $("summary").replaceChildren();
+  $("phrase").value = "";
+  $("file").value = "";
+  $("commands").hidden = true;
+  $("history").replaceChildren();
+  $("activity").hidden = true;
+}
+function clear() {
+  off?.();
+  off = null;
+  session = null;
+  close();
+  $("connect").textContent = "Connect wallet";
+  $("session").hidden = true;
+  $("identity").textContent = "Connect a funded Solana devnet account.";
+  $("provider").disabled = false;
+  discover();
+}
+function guard(s) {
+  check(
+    s && session === s && s.w.accounts.some((a) => a.address === s.a.address),
+    "Wallet account changed. Reconnect and reopen the backup.",
+  );
+}
+async function connect() {
+  if (session) {
+    const w = session.w;
+    clear();
+    await w.features["standard:disconnect"]?.disconnect();
+    return;
+  }
+  const w = providers[Number($("provider").value)];
+  check(
+    w,
+    "Install a Wallet Standard extension that supports Solana devnet, then reload.",
+  );
+  const { accounts } = await w.features["standard:connect"].connect();
+  const a = accounts.find(
+    (x) =>
+      x.chains.includes(chain) && x.features.includes("solana:signTransaction"),
+  );
+  check(a, "Select a devnet account with transaction signing enabled.");
+  const publicKey = new PublicKey(a.publicKey);
+  check(String(publicKey) === a.address, "Wallet address mismatch");
+  const s = {
+    w,
+    a,
+    publicKey,
+    async signTransaction(tx) {
+      guard(s);
+      const raw = tx.serialize({ requireAllSignatures: false });
+      const [signed] = await w.features[
+        "solana:signTransaction"
+      ].signTransaction({ account: a, chain, transaction: raw });
+      guard(s);
+      const result = Transaction.from(signed.signedTransaction);
+      check(
+        tx.serializeMessage().equals(result.serializeMessage()),
+        "Wallet modified transaction. Submission stopped.",
+      );
+      return result;
+    },
+  };
+  session = s;
+  off = w.features["standard:events"]?.on("change", (event) => {
+    if (
+      event.accounts &&
+      !event.accounts.some((x) => x.address === a.address)
+    ) {
+      clear();
+      status("Wallet changed. Connect again and reopen the file.");
+    }
+  });
+  $("connect").textContent = "Disconnect";
+  $("provider").disabled = true;
+  $("identity").textContent = a.address;
+  $("session").hidden = false;
+  await balance();
+  status("Connected to Solana devnet.");
+}
+async function balance() {
+  const s = session;
+  await network();
+  const amount = await rpc.getBalance(s.publicKey);
+  guard(s);
+  $("identity").textContent = s.a.address + " · " + sol(amount);
+  return amount;
+}
+async function make() {
+  const s = session;
+  const value = $("amountSol").value.trim();
+  check(
+    /^0\.\d{1,9}$/.test(value),
+    "Use a decimal amount with up to nine places.",
+  );
+  const deposit = BigInt(value.slice(2).padEnd(9, "0"));
+  check(
+    deposit >= 1000000n && deposit <= 10000000n,
+    "Choose 0.001 to 0.01 SOL.",
+  );
+  const data = await seal(s.publicKey, deposit, $("phrase").value);
+  guard(s);
+  close();
+  expected = data;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  a.download = "qday-devnet-" + Date.now() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  status(
+    "Backup generated. Re-enter its password and open the downloaded file before creating the vault.",
+  );
+}
+async function open() {
+  const file = $("file").files[0],
+    s = session;
+  try {
+    if (expected)
+      check(
+        file.size < 2048 && (await file.text()) === expected,
+        "Please open the file you just saved.",
+      );
+    const v = await unseal(file, $("phrase").value);
+    guard(s);
+    close();
+    vault = v;
+    v.token = account(v.seed, "token").publicKey;
+    v.mint = account(v.seed, "mint").publicKey;
+    v.frame = sdk.deriveVaultAddresses({ ...v, relay: s.publicKey }).frame;
+    const pq = derive(v.seed, "recovery");
+    const keys = ml_dsa44.keygen(pq);
+    pq.fill(0);
+    v.hash = Buffer.from(sha256(keys.publicKey));
+    keys.secretKey.fill(0);
+    $("prepare").hidden = true;
+    $("commands").hidden = false;
+    await refresh();
+  } finally {
+    $("file").value = "";
+    $("phrase").value = "";
+  }
+}
+function base(v, s) {
+  return {
+    connection: rpc,
+    relay: s.publicKey,
+    frame: v.frame,
+    token: v.token,
+    tokenProgram: sdk.TOKEN_PROGRAM_ID,
+  };
+}
+function summary(fields) {
+  $("summary").replaceChildren();
+  for (const [name, value] of Object.entries(fields)) {
+    const dt = document.createElement("dt"),
+      dd = document.createElement("dd");
+    dt.textContent = name;
+    dd.append(
+      value instanceof PublicKey
+        ? link("address", value, String(value))
+        : String(value),
+    );
+    $("summary").append(dt, dd);
+  }
+}
+async function refresh() {
+  action = null;
+  $("execute").hidden = true;
+  const v = vault,
+    s = session;
+  const amount = await balance();
+  const [frame, token] = await rpc.getMultipleAccountsInfo([v.frame, v.token]);
+  guard(s);
+  const own = s.publicKey.equals(v.owner);
+  const fields = { Owner: v.owner, Vault: v.frame, Deposit: sol(v.deposit) };
+  let note;
+  if (!frame) {
+    check(own, "Connect the original wallet to register this vault.");
+    action = token ? "Register vault" : "Create vault";
+    note =
+      (token
+        ? "Register the existing test accounts."
+        : "Create a dedicated mint with 100 test units and register the vault. Two approvals.") +
+      " Cutoff is 600 slots after setup. Lock promptly.";
+  } else {
+    const {
+      record: r,
+      slot,
+      config,
+      tokenAccount: t,
+      prefix,
+    } = await sdk.readVault(base(v, s));
+    guard(s);
+    check(
+      !config &&
+        r.owner.equals(v.owner) &&
+        r.keyHash.equals(v.hash) &&
+        r.floors[0] === v.deposit &&
+        r.floors[1] === 100n &&
+        t?.owner.equals(sdk.TOKEN_PROGRAM_ID) &&
+        t.data.subarray(0, 32).equals(v.mint.toBuffer()),
+      "Unexpected vault or backup mismatch.",
+    );
+    const locked = r.floors[2] === 1n;
+    Object.assign(fields, {
+      Slot: slot,
+      Cutoff: r.cutoff,
+      State: r.migrated ? "Recovered" : locked ? "Locked" : "Registered",
+      Proof: (prefix?.length || 0) + " / 3732 bytes",
+    });
+    if (r.migrated) {
+      const dest = new PublicKey(t.data.subarray(32, 64));
+      check(
+        r.destination.equals(Buffer.from(sha256(dest.toBytes()))) &&
+          t.data.readBigUInt64LE(64) >= 100n,
+        "Token authority or balance mismatch",
+      );
+      fields.Recipient = dest;
+      fields.Claim = r.recovered;
+      note =
+        "Recovery complete. The frame records the payout and the token account belongs to the recipient.";
+    } else if (!locked) {
+      if (slot >= r.cutoff)
+        note =
+          "Registration expired before locking. No SOL deposit was made. Create a new backup to start again.";
+      else if (!own) note = "Connect the original wallet to lock.";
+      else {
+        action = "Lock " + sol(v.deposit);
+        note =
+          "Lock " +
+          sol(v.deposit) +
+          " and 100 test units before cutoff. Up to 8 approvals. Temporary proof and verifier rent returns on success.";
+      }
+    } else if (slot <= r.cutoff)
+      note =
+        "Locked. Wait " +
+        (r.cutoff - slot + 1n) +
+        " slots, then refresh. Disconnect and reopen the backup with a different funded wallet to recover.";
+    else if (own)
+      note =
+        "Disconnect and switch to the new funded wallet. Reopen this backup to recover.";
+    else {
+      action = "Recover to connected wallet";
+      note =
+        "Send " +
+        sol(v.deposit) +
+        " and token authority to " +
+        s.a.address +
+        ". Up to 8 approvals. This claim is final.";
+    }
+  }
+  summary(fields);
+  $("intent").textContent = note;
+  $("execute").hidden = !action;
+  if (action) {
+    $("execute").textContent = action;
+    if (
+      amount < 210000000 &&
+      (!frame || (!own && fields.Proof === "0 / 3732 bytes"))
+    ) {
+      action = null;
+      $("execute").hidden = true;
+      status(
+        "Fund this account with at least 0.21 devnet SOL in total, then refresh.",
+      );
+      return;
+    }
+  }
+  status("Devnet state checked.");
+}
+async function setup(v, s) {
+  const mint = account(v.seed, "mint"),
+    token = account(v.seed, "token"),
+    programId = sdk.TOKEN_PROGRAM_ID;
+  const alloc = async (k, space) =>
+    SystemProgram.createAccount({
+      fromPubkey: s.publicKey,
+      newAccountPubkey: k.publicKey,
+      space,
+      programId,
+      lamports: await rpc.getMinimumBalanceForRentExemption(space),
+    });
+  const ix = (keys, ...parts) =>
+    new TransactionInstruction({
+      programId,
+      keys: keys.map(([pubkey, isWritable = true, isSigner = false]) => ({
+        pubkey,
+        isWritable,
+        isSigner,
+      })),
+      data: Buffer.concat(parts),
+    });
+  const owner = s.publicKey,
+    latest = await rpc.getLatestBlockhash();
+  const tx = new Transaction({ feePayer: owner, ...latest }).add(
+    await alloc(mint, 82),
+    ix([[v.mint]], Buffer.from([20, 0]), owner.toBuffer(), Buffer.from([0])),
+    await alloc(token, 165),
+    ix([[v.token], [v.mint, false]], Buffer.from([18]), owner.toBuffer()),
+    ix(
+      [[v.mint], [v.token], [owner, false, true]],
+      Buffer.from([7, 100, 0, 0, 0, 0, 0, 0, 0]),
+    ),
+  );
+  tx.partialSign(mint, token);
+  const signed = await s.signTransaction(tx);
+  const raw = signed.serialize();
+  const id = await rpc.sendRawTransaction(raw, {
+    maxRetries: 3,
+    preflightCommitment: "confirmed",
+  });
+  history(id, "Create test accounts");
+  check(
+    !(await confirm({ ...latest, signature: id }, "confirmed")).value.err,
+    "Test account creation failed",
+  );
+}
+async function execute() {
+  const requested = action,
+    s = session,
+    v = vault;
+  check(requested, "Refresh the vault first.");
+  await refresh();
+  check(
+    action && requested === action,
+    "Vault state changed. Review the new action.",
+  );
+  const ref = base(v, s);
+  let plan;
+  if (requested.includes("vault")) {
+    if (requested === "Create vault") {
+      status("Approve test mint and account creation.");
+      await setup(v, s);
+    }
+    const cutoff = BigInt(await rpc.getSlot()) + 600n;
+    plan = await sdk.createEnrollmentPlan({
+      ...ref,
+      owner: v.owner,
+      mint: v.mint,
+      deposit: v.deposit,
+      keyHash: v.hash,
+      cutoff,
+    });
+  } else {
+    const pq = derive(v.seed, "recovery"),
+      keys = ml_dsa44.keygen(pq);
+    pq.fill(0);
+    const lock = s.publicKey.equals(v.owner);
+    try {
+      const input = {
+        ...ref,
+        recoveryPublicKey: keys.publicKey,
+        signProof: (m) =>
+          ml_dsa44.sign(m, keys.secretKey, { extraEntropy: false }),
+        cacheSigner: account(v.seed, "cache/" + s.a.address),
+      };
+      plan = lock
+        ? await sdk.createLockPlan(input)
+        : await sdk.createRecoveryPlan({ ...input, destination: s.publicKey });
+    } finally {
+      keys.secretKey.fill(0);
+    }
+  }
+  guard(s);
+  const steps = plan.transactions.length;
+  status("Approve transaction 1 of " + steps + ".");
+  await sdk.sendPlan({
+    connection: rpc,
+    plan,
+    wallet: s,
+    onProgress: (e) => {
+      guard(s);
+      if (e.status === "signed")
+        history(e.signature, requested + " " + (e.index + 1));
+      status(
+        e.status === "signed"
+          ? "Confirming " + (e.index + 1) + " of " + steps + "…"
+          : e.index + 1 < steps
+            ? "Approve transaction " + (e.index + 2) + " of " + steps + "."
+            : "Checking final state…",
+      );
+    },
+  });
+  guard(s);
+  await refresh();
+  status(requested + " confirmed. Check transaction history for finality.");
+}
+function bind(id, fn, event = "onclick") {
+  $(id)[event] = async () => {
+    if (pending) return;
+    pending = true;
+    const buttons = $("controls").querySelectorAll("button,input,select");
+    buttons.forEach((b) => (b.disabled = true));
+    status("Checking devnet…");
+    try {
+      await fn();
+    } catch (err) {
+      action = null;
+      $("execute").hidden = true;
+      status(
+        (err.name === "OperationError"
+          ? "Incorrect password or damaged backup."
+          : String(err?.message || "Wallet request declined").slice(0, 260)) +
+          (err.cause ? " " + String(err.cause.message).slice(0, 180) : "") +
+          " Check history and refresh before retrying.",
+        true,
+      );
+    } finally {
+      pending = false;
+      buttons.forEach((b) => (b.disabled = false));
+      $("provider").disabled = !!session;
+    }
+  };
+}
+registry.on("register", discover);
+registry.on("unregister", discover);
+discover();
+bind("connect", connect);
+bind("make", make);
+bind("file", open, "onchange");
+$("openFile").onclick = () => $("file").click();
+bind("execute", execute);
+bind("refreshVault", refresh);
+$("forget").onclick = () => {
+  close();
+  status("Backup closed.");
+};
+window.addEventListener("pagehide", clear);

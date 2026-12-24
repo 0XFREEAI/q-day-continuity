@@ -11,7 +11,7 @@
     <title>Q-Day Continuity — Solana Recovery Lab</title>
     <meta
       name="description"
-      content="Inspect finalized Solana devnet recovery receipts and test post-quantum authorization locally. No wallet required."
+      content="Create a devnet vault with a connected wallet or explore signed receipts and local proofs without connecting."
     />
     <meta name="theme-color" content="#080b11" />
     <link rel="icon" href="mark.svg" />
@@ -33,9 +33,7 @@
             >Docs ↗</a
           >
         </nav>
-        <a class="git" href="https://github.com/0XFREEAI/q-day-continuity"
-          >GitHub ↗</a
-        >
+        <a class="git" href="#my-vault">Connect wallet</a>
       </div>
     </header>
     <main>
@@ -54,9 +52,7 @@
             <a class="cta" href="#lab">Explore the lab <span>↓</span></a
             ><a href="#sdk">Get the SDK <span>→</span></a>
           </div>
-          <small
-            >Experimental · Unaudited · No wallet connection required</small
-          >
+          <small>Experimental · Unaudited · Wallet optional for replay</small>
         </div>
         <div class="art">
           <canvas
@@ -81,6 +77,82 @@
           Register a recovery key while the original wallet still works.
           Optionally enroll three guardians before locking assets.
         </p>
+      </section>
+      <section id="my-vault" class="wrap block duo">
+        <div>
+          <div class="eyebrow">Live / Solana devnet</div>
+          <h2>Your vault</h2>
+          <p>
+            Connect a funded devnet wallet to create a vault. After the cutoff,
+            switch to a different funded wallet to claim with your recovery
+            file.
+          </p>
+          <a href="https://faucet.solana.com/" target="_blank" rel="noreferrer"
+            >Devnet faucet ↗</a
+          >
+          <a
+            href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/browser-vault.md"
+            >Workflow guide ↗</a
+          >
+          <small
+            >Disposable assets only. Fund each wallet with 0.21 devnet SOL for
+            temporary rent and fees. Mint, token and vault rent stay on chain.
+            No guardian fallback in this flow.</small
+          >
+          <dl id="summary"></dl>
+        </div>
+        <div class="panel" id="controls">
+          <div class="heading">
+            <select id="provider" aria-label="Wallet provider"></select
+            ><button id="connect">Connect wallet</button>
+          </div>
+          <p id="identity">
+            Choose a Wallet Standard extension with devnet signing enabled.
+          </p>
+          <div id="session" hidden>
+            <div id="prepare">
+              <label for="amountSol"
+                >Deposit in devnet SOL (0.001 to 0.01)</label
+              ><input
+                id="amountSol"
+                value="0.001"
+                inputmode="decimal"
+                autocomplete="off"
+              />
+              <label for="phrase"
+                >Recovery file password · 16+ characters</label
+              >
+              <input
+                type="password"
+                autocomplete="new-password"
+                id="phrase"
+                maxlength="256"
+                placeholder="Use a unique passphrase"
+              />
+              <small id="backupInfo"
+                >Save the password separately. Losing the file or password can
+                permanently lock your deposit. Never enter a wallet seed
+                phrase.</small
+              >
+              <div class="choices">
+                <button id="make">Save encrypted backup</button
+                ><button id="openFile">Open backup</button>
+              </div>
+              <input type="file" id="file" accept=".json" hidden />
+            </div>
+            <div id="commands" hidden>
+              <p id="intent"></p>
+              <button id="execute" class="cta"></button>
+              <button id="refreshVault">Refresh state</button>
+              <button id="forget">Close session</button>
+            </div>
+          </div>
+          <p role="status" id="feedback"></p>
+          <details id="activity" hidden>
+            <summary>Transaction history</summary>
+            <div id="history"></div>
+          </details>
+        </div>
       </section>
       <section id="lab" class="wrap block">
         <div class="section-head">
@@ -257,7 +329,7 @@
           <div id="rows"></div>
           <p id="note">
             Devnet test assets only. The RPC supplies execution metadata. This
-            demo cannot transfer funds.
+            replay is read-only.
           </p>
         </section>
         <section id="learn" hidden>

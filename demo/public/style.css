@@ -874,3 +874,77 @@ dd {
     margin-top: 12px;
   }
 }
+#controls {
+  overflow-wrap: anywhere;
+}
+#controls select {
+  max-width: 100%;
+  min-width: 0;
+}
+#controls label {
+  font-size: 13px;
+  display: block;
+  margin-top: 14px;
+}
+#controls input {
+  font-size: 15px;
+  border-radius: 7px;
+  margin: 6px 0;
+}
+#controls p {
+  font-size: 14px;
+  margin: 14px 0;
+}
+#controls button:disabled {
+  cursor: not-allowed;
+}
+#controls .cta,
+.git {
+  background: var(--mint);
+  color: #071912;
+  border-radius: 7px;
+  font-weight: 800;
+}
+.choices,
+#commands {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+#intent {
+  width: 100%;
+}
+#controls #feedback {
+  color: var(--mint);
+  white-space: pre-line;
+}
+#controls #feedback[data-error="true"] {
+  color: #ffb19c;
+}
+#history a {
+  display: block;
+  margin: 7px 0;
+}
+#summary {
+  grid-template-columns: 95px minmax(0, 1fr);
+}
+#summary dd {
+  color: var(--mint);
+}
+@media (max-width: 520px) {
+  .git {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .brand {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .bar {
+    gap: 4px;
+  }
+  #controls .heading > * {
+    width: 100%;
+  }
+}

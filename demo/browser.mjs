@@ -1,3 +1,4 @@
+import { walletCheck } from "./wallet-check.mjs";
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -120,6 +121,7 @@ try {
         fullPage: true,
       });
   }
+  await walletCheck(browser, "http://127.0.0.1:" + server.address().port + "/");
   assert.deepEqual(errors, []);
   console.log("Browser regression checks passed");
 } finally {
