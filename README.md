@@ -8,6 +8,7 @@ A Solana devnet reference implementation for recovery of assets enrolled in a va
 
 - [Interactive receipt and proof lab](https://0xfreeai.github.io/q-day-continuity/)
 - [npm package](https://www.npmjs.com/package/@qdayguy/q-day-continuity)
+- [Architecture, invariants, and trust boundaries](docs/architecture.md)
 - [SDK API and installation notes](docs/sdk.md)
 - [Finalized devnet test records](docs/sdk-devnet.md)
 - [Security and mainnet review](docs/mainnet-review.md)
