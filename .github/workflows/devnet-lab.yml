@@ -21,7 +21,7 @@ jobs:
           node-version: 26
       - run: npm ci --ignore-scripts
       - run: npm test && npm run check
-      - run: npm ci --ignore-scripts && npm audit --audit-level=high && node check.mjs && npm run build && node browser.mjs
+      - run: npm ci --ignore-scripts && npm audit --audit-level=high && node check.mjs && node --test wallet.test.mjs && npm run build && node browser.mjs
         working-directory: demo
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'

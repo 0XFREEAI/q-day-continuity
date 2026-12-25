@@ -1,0 +1,89 @@
+import { Transaction, VersionedTransaction } from "@solana/web3.js";
+
+export const chain = "solana:devnet";
+const feature = "solana:signTransaction";
+
+export function incompatibility(wallet) {
+  if (!wallet.features["standard:connect"]?.connect)
+    return "Connect unavailable";
+  if (!wallet.chains.includes(chain)) return "No Solana devnet";
+  const signer = wallet.features[feature];
+  if (!signer?.signTransaction) return "Sign-only requests unavailable";
+  if (
+    signer.supportedTransactionVersions &&
+    !signer.supportedTransactionVersions.includes("legacy")
+  )
+    return "Legacy transactions unavailable";
+  return "";
+}
+
+export function eligible(account) {
+  return account.chains.includes(chain) && account.features.includes(feature);
+}
+
+// Simulate exactly the wire bytes supplied to Wallet Standard. The wallet
+// signature is still pending, so verify signatures separately before submission.
+export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
+  guard();
+  if (
+    !eligible(account) ||
+    incompatibility(wallet) ||
+    tx.feePayer?.toBase58() !== account.address
+  )
+    throw Error("Wallet, network or fee payer changed. Reconnect on devnet.");
+  const raw = tx.serialize({ requireAllSignatures: false });
+  const original = Transaction.from(raw);
+  if (
+    original.signatures.some(
+      ({ publicKey, signature }) =>
+        !signature && publicKey.toBase58() !== account.address,
+    )
+  )
+    throw Error("Missing local co-signature. No wallet request sent.");
+  report("Checking the unsigned transaction on Solana devnet...");
+  const { value, context } = await rpc
+    .simulateTransaction(VersionedTransaction.deserialize(raw), {
+      commitment: "confirmed",
+      sigVerify: false,
+      replaceRecentBlockhash: false,
+    })
+    .catch((cause) => {
+      report("Could not simulate on devnet. No signing request sent.");
+      throw Error("Devnet RPC unavailable", { cause });
+    });
+  if (value.err) {
+    report(
+      "Devnet simulation failed at slot " +
+        context.slot +
+        ". No signing request sent.",
+    );
+    throw Error("Devnet simulation failed: " + JSON.stringify(value.err));
+  }
+  guard();
+  report(
+    "Devnet simulation passed at slot " +
+      context.slot +
+      ". Check the wallet preview separately. Cancel if it fails or shows a warning.",
+  );
+  const [response] = await wallet.features[feature].signTransaction({
+    account,
+    chain,
+    transaction: Uint8Array.from(raw),
+  });
+  guard();
+  const result = Transaction.from(response.signedTransaction);
+  if (!original.serializeMessage().equals(result.serializeMessage()))
+    throw Error("Wallet modified transaction. Submission stopped.");
+  // Some providers return only their own signature. Reuse verified local
+  // signatures only for the identical message and never replace a bad one.
+  for (const { publicKey, signature } of original.signatures) {
+    if (
+      signature &&
+      !result.signatures.find((s) => s.publicKey.equals(publicKey))?.signature
+    )
+      result.addSignature(publicKey, signature);
+  }
+  if (!result.verifySignatures())
+    throw Error("Incomplete or invalid wallet signature. Submission stopped.");
+  return result;
+}

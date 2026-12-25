@@ -7,11 +7,11 @@ import {
 } from "@solana/web3.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { checkedSign, eligible, incompatibility } from "./wallet.js";
 import { getWallets } from "@wallet-standard/app";
 import * as sdk from "@qdayguy/q-day-continuity/client";
 import { seal, unseal, derive, account } from "./backup.js";
 const $ = (id) => document.getElementById(id),
-  chain = "solana:devnet",
   registry = getWallets();
 const wait = (n) => new Promise((resolve) => setTimeout(resolve, n));
 let nextRequest = 0;
@@ -95,19 +95,33 @@ async function confirm({ signature, lastValidBlockHeight }, commitment) {
 rpc.confirmTransaction = confirm;
 function discover() {
   if (session) return;
+  const previous = providers[Number($("provider").value)];
   providers = registry
     .get()
-    .filter(
-      (w) =>
-        w.features["standard:connect"] &&
-        w.features["solana:signTransaction"] &&
-        w.chains.includes(chain),
-    );
+    .filter((w) => w.chains.some((c) => c.startsWith("solana:")));
+  const options = providers.map((w, i) => {
+    const reason = incompatibility(w);
+    const opt = new Option(w.name + (reason ? " - " + reason : ""), i);
+    opt.disabled = !!reason;
+    return opt;
+  });
   $("provider").replaceChildren(
-    ...(providers.length
-      ? providers.map((w, i) => new Option(w.name, i))
-      : [new Option("No devnet wallet found", "")]),
+    ...(options.length ? options : [new Option("No devnet wallet found", "")]),
   );
+  const active = providers.indexOf(previous);
+  $("provider").selectedIndex =
+    active >= 0 && !options[active].disabled
+      ? active
+      : Math.max(
+          0,
+          options.findIndex((o) => !o.disabled),
+        );
+}
+function walletNotice() {
+  $("preflight").textContent = session
+    ? session.w.name +
+      " advertises devnet support. Check the wallet network and cancel any flagged request."
+    : "";
 }
 function close() {
   for (const id of ["g0", "g1", "g2", "candidate"]) $(id).value = "";
@@ -118,6 +132,7 @@ function close() {
   action = null;
   expected = null;
   $("summary").replaceChildren();
+  walletNotice();
   $("phrase").value = "";
   $("file").value = "";
   $("commands").hidden = true;
@@ -137,7 +152,9 @@ function clear() {
 }
 function guard(s) {
   check(
-    s && session === s && s.w.accounts.some((a) => a.address === s.a.address),
+    s &&
+      session === s &&
+      s.w.accounts.some((a) => a.address === s.a.address && eligible(a)),
     "Wallet account changed. Reconnect and reopen the backup.",
   );
 }
@@ -150,7 +167,7 @@ async function connect() {
   }
   const w = providers[Number($("provider").value)];
   check(
-    w,
+    w && !incompatibility(w),
     "Install a Wallet Standard extension that supports Solana devnet, then reload.",
   );
   const { accounts } = await w.features["standard:connect"]
@@ -161,10 +178,7 @@ async function connect() {
           " did not connect. Finish wallet setup, unlock it, enable Solana devnet and approve the connection.",
       );
     });
-  const a = accounts.find(
-    (x) =>
-      x.chains.includes(chain) && x.features.includes("solana:signTransaction"),
-  );
+  const a = accounts.find(eligible);
   check(a, "Select a devnet account with transaction signing enabled.");
   const publicKey = new PublicKey(a.publicKey);
   check(String(publicKey) === a.address, "Wallet address mismatch");
@@ -173,25 +187,25 @@ async function connect() {
     a,
     publicKey,
     async signTransaction(tx) {
-      guard(s);
-      const raw = tx.serialize({ requireAllSignatures: false });
-      const [signed] = await w.features[
-        "solana:signTransaction"
-      ].signTransaction({ account: a, chain, transaction: raw });
-      guard(s);
-      const result = Transaction.from(signed.signedTransaction);
-      check(
-        tx.serializeMessage().equals(result.serializeMessage()),
-        "Wallet modified transaction. Submission stopped.",
-      );
-      return result;
+      return checkedSign({
+        tx,
+        rpc,
+        wallet: w,
+        account: a,
+        guard: () => guard(s),
+        report: (text) => {
+          $("preflight").textContent = text;
+        },
+      });
     },
   };
   session = s;
+  walletNotice();
   off = w.features["standard:events"]?.on("change", (event) => {
     if (
-      event.accounts &&
-      !event.accounts.some((x) => x.address === a.address)
+      (event.accounts &&
+        !event.accounts.some((x) => x.address === a.address && eligible(x))) ||
+      (event.chains && !event.chains.includes("solana:devnet"))
     ) {
       clear();
       status("Wallet changed. Connect again and reopen the file.");

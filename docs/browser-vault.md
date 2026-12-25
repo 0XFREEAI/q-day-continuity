@@ -33,6 +33,13 @@ Every policy action uses the connected wallet as the devnet fee payer and stages
 
 ## Extension compatibility
 
+The selector lists Solana Wallet Standard providers and disables incompatible options with a reason. The session needs a devnet account that can sign legacy transactions. Registration alone cannot establish which cluster the wallet uses to estimate balance changes.
+
+Before each prompt the app simulates the same serialized transaction on the devnet RPC, keeping the original blockhash. The wallet has yet to sign, so the simulation omits signature verification. The app verifies the returned message and signatures before submitting. It can restore a missing local signature only for an unchanged message. A successful simulation does not guarantee execution.
+
+If the wallet flags the transaction or its own simulation fails, cancel. Check its selected network, the account and the app's devnet simulation status. Never disable wallet protections. The dapp cannot inspect the extension's private simulation service. A Jupiter connection reached the first mint request but its preview failed and the request was cancelled. This is not a successful signing test.
+
+
 In fresh Chrome for Testing profiles, Phantom 26.49.0 and Solflare 2.46.1 both registered their Solana devnet signing interfaces. Both reached onboarding and the app handled the unsuccessful connection without activating a session. This covers discovery and connection failure only. Successful account approval, preservation of partial signatures and transaction signing in those extensions still need hands-on testing.
 
 To reproduce this limited check after building the demo, use Playwright's Chromium channel, set `PHANTOM_EXTENSION` and `SOLFLARE_EXTENSION` to unpacked extension code directories and run `node extensions.mjs` from `demo/`. The script creates a temporary browser profile. Never point it at wallet data.

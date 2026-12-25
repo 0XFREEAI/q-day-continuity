@@ -43,6 +43,7 @@ export async function walletCheck(browser, url) {
       getGenesisHash: wrong
         ? "wrong"
         : "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+      simulateTransaction: { context, value: { err: null, logs: [] } },
       getBalance: { context, value: 300000000 },
       getMultipleAccounts: { context, value: [null, null] },
       getLatestBlockhash: {
