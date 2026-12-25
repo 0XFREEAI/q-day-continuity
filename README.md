@@ -22,6 +22,12 @@ Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL an
 > [!IMPORTANT]
 > **Solana devnet only · SDK 0.3.0-rc.5 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
+## Read-only recovery simulator
+
+[Open the simulator](https://0xfreeai.github.io/q-day-continuity/#readiness) to explore a hypothetical loss of wallet access. Enter a public **devnet** address or try the sample vault. The browser queries Solana devnet directly without requesting signatures. Shared links contain the address and require a fresh scan. JSON downloads preserve the scan’s slot range.
+
+The report separates direct SOL and token balances from registered, locked and recovered vaults. It checks the vault PDA and asset commitment, reads guardian policies and looks for supported Orca and Raydium position NFTs. It inspects up to four locked vaults, 24 single-unit candidate mints and four position matches. These are separate finalized reads. Position liquidity is raw. An inventory cannot establish key possession, future quantum risk or guaranteed recovery.
+
 ## Public recovery challenge
 
 [Start the challenge](https://0xfreeai.github.io/q-day-continuity/#challenge) · [Live vault dashboard](https://0xfreeai.github.io/q-day-continuity/#dashboard)

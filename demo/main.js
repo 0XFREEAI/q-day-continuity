@@ -1,3 +1,4 @@
+import "./readiness.js";
 import "./field.js";
 import { certificate } from "./challenge.js";
 import { PublicKey, Transaction } from "@qdayguy/q-day-continuity/web3";

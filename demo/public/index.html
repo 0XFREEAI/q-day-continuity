@@ -27,8 +27,8 @@
         >
         <nav>
           <a href="#challenge">Challenge</a><a href="#dashboard">Dashboard</a>
-          <a href="#lab">Recovery lab</a><a href="#policy">Guardians</a
-          ><a href="#sdk">SDK</a
+          <a href="#readiness">Simulator</a><a href="#lab">Recovery lab</a
+          ><a href="#policy">Guardians</a><a href="#sdk">SDK</a
           ><a
             href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/architecture.md"
             >Docs ↗</a
@@ -52,7 +52,7 @@
           <div class="buttons">
             <a class="cta" href="#challenge"
               >Take the challenge <span>↓</span></a
-            ><a href="#sdk">Get the SDK <span>→</span></a>
+            ><a href="#readiness">Check readiness <span>→</span></a>
           </div>
           <small>Experimental · Unaudited · Wallet optional for replay</small>
         </div>
@@ -370,6 +370,111 @@
             <summary>Transaction history</summary>
             <div id="history"></div>
           </details>
+        </div>
+      </section>
+      <section class="wrap block" id="readiness">
+        <div class="readGrid">
+          <div>
+            <div class="eyebrow">
+              Q-Day Playground &nbsp; / &nbsp; Read only
+            </div>
+            <h2>Quantum threat<br /><em>simulator.</em></h2>
+            <p>
+              If you could no longer use your original wallet, which assets have
+              a recovery path? Explore this hypothetical scenario using public
+              Solana devnet data.
+            </p>
+            <form id="scanForm">
+              <label for="scanKey">Public devnet address</label>
+              <input
+                id="scanKey"
+                required
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Paste a public address"
+                aria-describedby="scanPrivacy"
+              />
+              <div class="readActions">
+                <button type="submit" id="inspectKey">Check readiness →</button>
+                <button type="button" id="loadVault">Try locked vault</button>
+                <button type="button" id="loadRecipient">Try recipient</button>
+              </div>
+            </form>
+            <small id="scanPrivacy"
+              >Solana’s devnet RPC receives the public address and related
+              account queries. No connection or signature needed. Never paste a
+              recovery file, seed phrase or private key.</small
+            >
+            <p role="status" id="scanStatus"></p>
+          </div>
+          <div class="radar">
+            <svg viewBox="0 0 420 320" aria-hidden="true">
+              <defs>
+                <linearGradient id="aurora" x2="1" y2="1">
+                  <stop stop-color="#62ffcf" />
+                  <stop offset="1" stop-color="#b987ff" />
+                </linearGradient>
+              </defs>
+              <g id="orbits" fill="none" stroke="url(#aurora)"></g>
+              <circle cx="210" cy="160" r="100" fill="#080e19" />
+              <circle
+                cx="210"
+                cy="160"
+                r="99"
+                fill="none"
+                stroke="#274159"
+                stroke-dasharray="2 5"
+              />
+            </svg>
+            <div>
+              <small>Q-DAY</small><strong id="radarCount">—</strong
+              ><small>LOCKED VAULTS</small>
+            </div>
+          </div>
+        </div>
+        <div hidden id="scanResult">
+          <div class="boardHead">
+            <div>
+              <div class="eyebrow">Finalized reads · Devnet</div>
+              <h3>Recovery readiness</h3>
+            </div>
+            <a id="inspected" target="_blank" rel="noreferrer"></a>
+          </div>
+          <small id="scanScope"></small>
+          <div class="vaultMetrics">
+            <div>Address SOL<strong id="addressSol"></strong></div>
+            <div>Direct token accounts<strong id="directCount"></strong></div>
+            <div>Vault token accounts<strong id="vaultCount"></strong></div>
+            <div>Positions found<strong id="defiCount"></strong></div>
+          </div>
+          <p id="visibilityInfo"></p>
+          <p id="scanWarnings" role="status"></p>
+          <div class="scenario">
+            <div class="eyebrow">Hypothetical exercise · No transactions</div>
+            <h3>Wallet offline. What happens next?</h3>
+            <div class="readActions" id="whatIf">
+              <button aria-pressed="true">1 &nbsp; Wallet offline</button>
+              <button aria-pressed="false">
+                2 &nbsp; Recovery key available
+              </button>
+              <button aria-pressed="false">3 &nbsp; Recovery key lost</button>
+            </div>
+            <p id="outcome" aria-live="polite"></p>
+            <a href="#challenge">Practice the recovery challenge →</a>
+          </div>
+          <div id="holdings"></div>
+          <small id="scanNotes"></small>
+          <div class="readActions">
+            <button id="saveReport">Download report ↓</button>
+            <button id="shareReport">Copy report link</button>
+            <button id="clearReport">Clear</button>
+          </div>
+          <input hidden id="reportURL" readonly aria-label="Report URL" />
+          <small
+            >Sharing reveals this address. The link lets recipients refresh
+            current data. Download JSON to keep this snapshot.</small
+          >
         </div>
       </section>
       <section id="lab" class="wrap block">

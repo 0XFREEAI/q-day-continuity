@@ -1,3 +1,4 @@
+import { readinessChecks } from "./readiness-check.mjs";
 import { checkChallenge } from "./challenge-check.mjs";
 import { walletCheck } from "./wallet-check.mjs";
 import { cases } from "./cases.js";
@@ -158,6 +159,7 @@ try {
         fullPage: true,
       });
   }
+  await readinessChecks(browser, "http://127.0.0.1:" + server.address().port + "/");
   await checkChallenge(browser, "http://127.0.0.1:" + server.address().port + "/");
   await walletCheck(browser, "http://127.0.0.1:" + server.address().port + "/");
   assert.deepEqual(errors, []);
