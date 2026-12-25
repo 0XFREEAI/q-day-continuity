@@ -22,6 +22,25 @@ Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL an
 > [!IMPORTANT]
 > **Solana devnet only · SDK 0.3.0-rc.6 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
+## Phantom → Solflare in 24 seconds
+
+[![Watch the devnet recovery. Prepared key reuse reduced recovery fees from 410,000 to 265,000 lamports in two wallet tests.](.github/media/phantom-solflare.png)](https://0xfreeai.github.io/q-day-continuity/recovery.mp4)
+
+**[▶ Watch the video](https://0xfreeai.github.io/q-day-continuity/recovery.mp4)** · [Verify the certificate](https://0xfreeai.github.io/q-day-continuity/#certificate?lock=Jjb25V1AqjTCiqP7YzrfygYoDtdpQnZm9mp36qGmzGY41QHhs9TT7RxNS2RoxNnoGQnCpNsNCxdtAY6wae8z7x2&claim=4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n) · [View the claim on Solana Explorer](https://explorer.solana.com/tx/4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n?cluster=devnet) · [Inspect all 17 transactions](docs/phantom-solflare.md#prepared-key-reuse)
+
+Phantom and Solflare co-signed the lock. After Phantom disconnected, Solflare recovered **0.001 devnet SOL** and control of the same **100 SPL units**. Solflare alone signed all seven recovery transactions.
+
+| Recovery path | Transactions | Fees including priority fees |
+| --- | ---: | ---: |
+| [Standard](docs/phantom-solflare.md#standard-recovery) | 8 | 410,000 lamports |
+| [Prepared key reuse](docs/phantom-solflare.md#prepared-key-reuse) | 7 | 265,000 lamports |
+
+Recovery cost **35.37% less** in the second run. This comparison excludes setup, lock and refundable rent. Fees vary with wallet settings.
+
+![Solflare signed seven transactions. It started the upload, appended five proof chunks, then claimed the assets and reclaimed cache rent.](.github/media/recovery-path.svg)
+
+Solflare paid to prepare the ML-DSA-44 key during the lock. Reusing it saved one transaction while retaining full signature verification. The claim at slot **536,943,104** returned **0.0534158 SOL** in cache rent to Solflare. [Try it with two devnet wallets](docs/browser-vault.md#optional-prepared-key-reuse).
+
 ## Read-only recovery simulator
 
 [Open the simulator](https://0xfreeai.github.io/q-day-continuity/#readiness) to explore a hypothetical loss of wallet access. Enter a public **devnet** address or try the sample vault. The browser queries Solana devnet directly without requesting signatures. Shared links contain the address and require a fresh scan. JSON downloads preserve the scan’s slot range.
@@ -30,7 +49,7 @@ The report separates direct SOL and token balances from registered, locked and r
 
 ## Prepared key reuse on devnet
 
-A sponsored lock can retain the ML-DSA-44 prepared key for recovery. In a [matched devnet run](docs/sdk.md#matched-devnet-run), recovery used 310,217 CU across seven transactions, down from 1,395,306 CU across eight. Both paths verify the full signature. Retaining the cache ties up rent until the funding relay releases it. The browser and SDK defaults still use fresh preparation.
+A sponsored lock can retain the ML-DSA-44 prepared key for recovery. In a separate [matched SDK benchmark](docs/sdk.md#matched-devnet-run), recovery used 310,217 CU across seven transactions, down from 1,395,306 CU across eight. Both paths verify the full signature. Retaining the cache ties up rent until the funding relay releases it. The browser and SDK defaults still use fresh preparation.
 
 ## Public recovery challenge
 
@@ -48,7 +67,7 @@ Use two disposable, funded Wallet Standard accounts. Save and reopen an encrypte
 
 ## Follow a real recovery
 
-### Phantom → Solflare · finalized on Solana devnet
+### Standard recovery · Phantom → Solflare without cache reuse
 
 Phantom locked **0.001 SOL** and handed control of a [100-unit SPL token account](https://explorer.solana.com/address/4Ute5FqEWcx2pmLHY13iZ1RwJ6syWtj9H4KcvEhxEkBG?cluster=devnet) to the vault. After the cutoff, Solflare recovered the deposit and took control of that same account. The original address signed **zero of eight** recovery transactions. A temporary verifier account co-signed preparation. Only the destination signed the final claim.
 

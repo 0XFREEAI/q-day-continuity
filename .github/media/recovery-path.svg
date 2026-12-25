@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 204" role="img" aria-labelledby="title desc">
+  <title id="title">Seven recovery transactions signed by Solflare</title>
+  <desc id="desc">Open the proof upload, append five chunks, then verify the claim and release the prepared key cache in one transaction.</desc>
+  <defs>
+    <linearGradient id="path">
+      <stop stop-color="#b699ff"/><stop offset="1" stop-color="#54ffd0"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#21333c"/>
+    </pattern>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#f2f7ff;font-size:22px;font-weight:600;text-anchor:middle}
+      .meta{font:16px monospace;letter-spacing:1px;fill:#a4bfcc}
+      .pulse{stroke-dasharray:85 1035;stroke-dashoffset:85;animation:travel 5s linear infinite}
+      @keyframes travel{0%{stroke-dashoffset:85}80%,100%{stroke-dashoffset:-955}}
+      @media (prefers-reduced-motion:reduce){.pulse{display:none}}
+    </style>
+  </defs>
+  <rect width="1120" height="204" rx="16" fill="#080e18"/>
+  <rect width="1120" height="204" rx="16" fill="url(#grid)"/>
+  <text class="meta" x="560" y="40">SOLFLARE   /   7 SIGNATURES</text>
+  <path d="M110 96H984" stroke="url(#path)" stroke-width="3" opacity=".6"/>
+  <path class="pulse" d="M110 96H984" stroke="#dffffa" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#0a1420" stroke-width="3">
+    <circle cx="110" cy="96" r="23" stroke="#b699ff"/>
+    <g stroke="#92d6ff">
+      <circle cx="290" cy="96" r="23"/><circle cx="420" cy="96" r="23"/>
+      <circle cx="550" cy="96" r="23"/><circle cx="680" cy="96" r="23"/>
+      <circle cx="810" cy="96" r="23"/>
+    </g>
+    <circle cx="984" cy="96" r="23" stroke="#54ffd0"/>
+  </g>
+  <g transform="translate(0 104)">
+    <text x="110">1</text><text x="290">2</text><text x="420">3</text>
+    <text x="550">4</text><text x="680">5</text><text x="810">6</text><text x="984">7</text>
+  </g>
+  <path d="M267 136v5h566v-5" fill="none" stroke="#517481"/>
+  <text x="110" y="174">Start upload</text>
+  <text x="550" y="174">Upload five proof chunks</text>
+  <text x="984" y="174">Claim + refund rent</text>
+</svg>
