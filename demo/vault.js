@@ -7,7 +7,12 @@ import {
 } from "@solana/web3.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { checkedSign, eligible, incompatibility } from "./wallet.js";
+import {
+  checkPreview,
+  checkedSign,
+  eligible,
+  incompatibility,
+} from "./wallet.js";
 import { getWallets } from "@wallet-standard/app";
 import * as sdk from "@qdayguy/q-day-continuity/client";
 import { seal, unseal, derive, account } from "./backup.js";
@@ -118,6 +123,7 @@ function discover() {
         );
 }
 function walletNotice() {
+  $("jupiterNote").hidden = !/^jupiter( wallet)?$/i.test(session?.w.name || "");
   $("preflight").textContent = session
     ? session.w.name +
       " advertises devnet support. Check the wallet network and cancel any flagged request."
@@ -698,6 +704,29 @@ registry.on("register", discover);
 registry.on("unregister", discover);
 discover();
 bind("connect", connect);
+bind("testPreview", async () => {
+  const s = session;
+  await balance();
+  guard(s);
+  status("Review the devnet memo. Cancel if the wallet shows a warning.");
+  try {
+    await checkPreview(rpc, s);
+  } catch (error) {
+    if (session === s)
+      status(
+        "Wallet check stopped. " +
+          String(error?.message || "No signature").slice(0, 160) +
+          ". Nothing submitted. If the preview failed, check devnet settings or disconnect and select another wallet.",
+        true,
+      );
+    return;
+  }
+  guard(s);
+  status(
+    s.w.name +
+      " signed the devnet memo. Signature verified locally. Nothing submitted. Vault transactions still require separate checks.",
+  );
+});
 bind("make", () => make());
 bind("makeKey", () => make(true));
 for (const id of ["rotate", "accept", "guardian", "cancelProposal"])

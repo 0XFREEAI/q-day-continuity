@@ -69,6 +69,11 @@ export async function walletCheck(browser, url) {
   wrong = false;
   await p.click("#connect");
   await until("Connected to");
+  await p.locator("#prepare summary").first().click();
+  await p.click("#testPreview");
+  await until("Nothing submitted");
+  assert.equal(sends.length, 0);
+  await p.locator("#prepare summary").first().click();
   const pass = randomBytes(28).toString("hex");
   await p.fill("#phrase", pass);
   await p.fill("#amountSol", "0.02");
@@ -113,7 +118,7 @@ export async function walletCheck(browser, url) {
   await p.click("#execute");
   await until("User declined signing");
   await p.click("#forget");
-  await p.locator("#prepare summary").click();
+  await p.locator("#prepare summary").last().click();
   await p.fill("#refFrame", frame);
   await p.fill("#refToken", token);
   await p.fill("#phrase", pass);

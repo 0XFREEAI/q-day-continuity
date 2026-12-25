@@ -1,4 +1,9 @@
-import { Transaction, VersionedTransaction } from "@solana/web3.js";
+import {
+  PublicKey,
+  Transaction,
+  TransactionInstruction,
+  VersionedTransaction,
+} from "@solana/web3.js";
 
 export const chain = "solana:devnet";
 const feature = "solana:signTransaction";
@@ -86,4 +91,26 @@ export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
   if (!result.verifySignatures())
     throw Error("Incomplete or invalid wallet signature. Submission stopped.");
   return result;
+}
+
+export async function checkPreview(rpc, session) {
+  const { blockhash, lastValidBlockHeight } =
+    await rpc.getLatestBlockhash("confirmed");
+  const memo = new TransactionInstruction({
+    programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
+    keys: [],
+    data: Buffer.from("Q-Day | Solana devnet | wallet signing check"),
+  });
+  const tx = new Transaction({
+    feePayer: session.publicKey,
+    blockhash,
+    lastValidBlockHeight,
+  }).add(memo);
+  const signed = await session.signTransaction(tx);
+  if (
+    !signed.verifySignatures() ||
+    !tx.serializeMessage().equals(signed.serializeMessage())
+  )
+    throw Error("Invalid preview signature");
+  // This transaction stays local after signing. Never return its signed bytes.
 }

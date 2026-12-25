@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
-import { checkedSign, chain, incompatibility } from "./wallet.js";
+import { checkPreview, checkedSign, chain, incompatibility } from "./wallet.js";
 
 function fixture() {
   const owner = Keypair.generate(),
@@ -118,4 +118,28 @@ test("reject missing wallet signature, invalid co-signature, modified message or
     );
     assert.equal(state.requests, 1);
   }
+});
+
+test("memo check uses one signer and no transfers or broadcasts", async () => {
+  const signer = Keypair.generate();
+  const rpc = {
+    getLatestBlockhash: async () => ({
+      blockhash: String(Keypair.generate().publicKey),
+      lastValidBlockHeight: 123,
+    }),
+  };
+  const session = {
+    publicKey: signer.publicKey,
+    async signTransaction(tx) {
+      assert.equal(tx.instructions.length, 1);
+      assert.equal(
+        String(tx.instructions[0].programId),
+        "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+      );
+      assert.equal(tx.instructions[0].keys.length, 0);
+      tx.partialSign(signer);
+      return tx;
+    },
+  };
+  assert.equal(await checkPreview(rpc, session), undefined);
 });
