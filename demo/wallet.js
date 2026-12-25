@@ -78,8 +78,22 @@ export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
   });
   guard();
   const result = Transaction.from(response.signedTransaction);
-  if (!original.serializeMessage().equals(result.serializeMessage()))
-    throw Error("Wallet modified transaction. Submission stopped.");
+  if (!original.serializeMessage().equals(result.serializeMessage())) {
+    const budget = result.instructions
+      .filter((ix) => ix.programId.equals(ComputeBudgetProgram.programId))
+      .map(({ data }) => {
+        const bytes = Buffer.from(data);
+        if (bytes[0] === 3 && bytes.length === 9)
+          return bytes.readBigUInt64LE(1) + " micro-lamports/CU";
+        if (bytes[0] === 2 && bytes.length === 5)
+          return bytes.readUInt32LE(1) + " CU";
+        return "other budget";
+      });
+    throw Error(
+      "Wallet modified transaction. Submission stopped. Returned budget: " +
+        (budget.join(", ") || "none"),
+    );
+  }
   // Some providers return only their own signature. Reuse verified local
   // signatures only for the identical message and never replace a bad one.
   for (const { publicKey, signature } of original.signatures) {
@@ -95,9 +109,10 @@ export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
 }
 
 // Build the fee policy before simulation and before any local co-signers.
-// Preserve the SDK's larger verifier limits. One micro-lamport per CU
-// costs at most two additional lamports at the Solana transaction limit.
-export function withBudget(instructions, units = 300000) {
+// Match the observed Solflare devnet preview (30k priority lamports for
+// 300k CU). Never accept a wallet rewrite, even for a fee-only change.
+export function withBudget(instructions, units = 300000, walletName = "") {
+  const microLamports = walletName === "Solflare" ? 100000 : 1;
   const has = (tag) =>
     instructions.some(
       (ix) =>
@@ -107,7 +122,7 @@ export function withBudget(instructions, units = 300000) {
   return [
     ...(has(3)
       ? []
-      : [ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1 })]),
+      : [ComputeBudgetProgram.setComputeUnitPrice({ microLamports })]),
     ...(has(2) ? [] : [ComputeBudgetProgram.setComputeUnitLimit({ units })]),
     ...instructions,
   ];
@@ -125,7 +140,7 @@ export async function checkPreview(rpc, session) {
     feePayer: session.publicKey,
     blockhash,
     lastValidBlockHeight,
-  }).add(...withBudget([memo], 30000));
+  }).add(...withBudget([memo], 30000, session.w?.name));
   const signed = await session.signTransaction(tx);
   if (
     !signed.verifySignatures() ||

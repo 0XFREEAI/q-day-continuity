@@ -550,7 +550,7 @@ async function setup(v, s) {
       Buffer.from([7, 100, 0, 0, 0, 0, 0, 0, 0]),
     ),
   );
-  tx.instructions = withBudget(tx.instructions);
+  tx.instructions = withBudget(tx.instructions, 300000, s.w.name);
   tx.partialSign(mint, token);
   const signed = await s.signTransaction(tx);
   const raw = signed.serialize();
@@ -660,7 +660,7 @@ async function submit(plan, s, requested) {
     plan: {
       ...plan,
       transactions: plan.transactions.map(({ instructions }) => ({
-        instructions: withBudget(instructions),
+        instructions: withBudget(instructions, 300000, s.w.name),
       })),
     },
     wallet: s,

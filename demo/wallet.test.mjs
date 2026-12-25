@@ -166,3 +166,20 @@ test("fee policy is idempotent and preserves verifier compute limits", () => {
   assert.equal(budget[1], limit);
   assert.deepEqual(withBudget(budget), budget);
 });
+
+test("Solflare devnet budget is explicit before signing and preserves limits", () => {
+  const limit = ComputeBudgetProgram.setComputeUnitLimit({ units: 1350000 });
+  const budget = withBudget([limit], 300000, "Solflare");
+  assert.equal(budget[0].data.readBigUInt64LE(1), 100000n);
+  assert.equal(budget[1], limit);
+  assert.deepEqual(withBudget(budget, 300000, "Solflare"), budget);
+  assert.equal(withBudget([], 300000, "Phantom")[0].data.readBigUInt64LE(1), 1n);
+});
+
+test("rejects even a wallet-added priority fee and reports its value", async () => {
+  const { state, sign } = fixture();
+  state.modify = (tx) => tx.add(
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 100001 }),
+  );
+  await assert.rejects(sign, /Submission stopped.*100001 micro-lamports/);
+});
