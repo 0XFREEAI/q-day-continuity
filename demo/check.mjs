@@ -6,8 +6,8 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   verifyDevnetPair,
   vaultPayload,
-} from "../src/devnet.js";
-import { prepareVaultProof } from "../src/index.js";
+} from "@qdayguy/q-day-continuity/devnet";
+import { prepareVaultProof } from "@qdayguy/q-day-continuity";
 import { cases } from "./cases.js";
 let rejected = 0;
 for (const item of cases) {

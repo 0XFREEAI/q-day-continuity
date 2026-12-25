@@ -85,13 +85,14 @@ function transaction(web3, entry, id, discriminator) {
       msg.instructions.every(i => keys[i.programIdIndex] === DEVNET_PROGRAM ||
         keys[i.programIdIndex] === "ComputeBudget111111111111111111111111111111"),
       "Unexpected self-funded claim");
+    let net = BigInt(payout) + BigInt(fee);
     for (const i of [upload,cache]) {
       check(delta(i) < 0 && entry.meta.postBalances[i] === 0, "Invalid rent refund");
-      payout += delta(i);
+      net += BigInt(delta(i));
     }
     check(keys.every((_,i) => [vault,signer,upload,cache].includes(i) || delta(i) === 0),
       "Unexpected SOL movement");
-    payout += fee;
+    payout = Number(net);
     check(Number.isSafeInteger(payout), "Unsafe payout");
   }
   return {keys,frame:keys[vault],wallet:keys[signer],token:keys[token],program:keys[program],

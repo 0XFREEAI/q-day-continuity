@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc.2
+
+- Verify self-funded devnet claims by separating vault payout, network fees and refunds for closed proof accounts.
+- Reject missing fees, inconsistent refunds and unrelated balance changes on this path.
+- Add the [Phantom to Solflare replay](docs/phantom-solflare.md). Existing relayed receipts remain supported.
+
 ## 0.3.0-rc.1
 
 - Add the devnet vault client, TypeScript declarations and wallet signing.

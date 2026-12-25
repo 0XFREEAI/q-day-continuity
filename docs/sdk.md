@@ -1,4 +1,4 @@
-# Q-Day SDK · 0.3.0-rc.1
+# Q-Day SDK · 0.3.0-rc.2
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
@@ -23,7 +23,7 @@ other consumers of jayson separately. Commit your lockfile and rerun npm audit.
 ```
 
 ```sh
-npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.1.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.2.tgz
 ```
 
 ## Verify a real recovery

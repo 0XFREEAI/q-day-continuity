@@ -7,7 +7,7 @@ import {
   vaultPayload,
   DEVNET_GENESIS,
   DEVNET_PROGRAM,
-} from "../src/devnet.js";
+} from "@qdayguy/q-day-continuity/devnet";
 import { cases } from "./cases.js";
 
 const web3 = { PublicKey, Transaction };
@@ -401,16 +401,12 @@ for (const id of ["lock", "claim"])
   };
 
 function snippet(item) {
-  const local = item.id === "phantom-solflare" || current?.id === "phantom-solflare";
-  show("install", local
-    ? "git clone https://github.com/0XFREEAI/q-day-continuity.git\ncd q-day-continuity\nnpm ci --ignore-scripts"
-    : "npm install @qdayguy/q-day-continuity@0.3.0-rc.1 @solana/web3.js@1.98.4");
   show("snippetName", item.name + " / verify.mjs");
   show(
     "snippet",
     `import * as web3 from "@solana/web3.js";
 import { verifyDevnetRecovery }
-  from "${local ? "./src/devnet.js" : "@qdayguy/q-day-continuity/devnet"}";
+  from "@qdayguy/q-day-continuity/devnet";
 
 const receipt = await verifyDevnetRecovery(web3, {
   lock: "${item.lock}",

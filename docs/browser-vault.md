@@ -66,7 +66,7 @@ Chrome used a Wallet Standard test adapter with two separately funded disposable
 | [Lock](https://explorer.solana.com/tx/KJND2GZtiBN2m3Ms1RKBpYu3BEDSL53AZ7a3EaQGXxA4qLBKm8bQpja2QGTCCavYsE7zFpNQ11f1gMty57ikXbE?cluster=devnet) | 536625072 | +0.001 | Vault |
 | [Claim](https://explorer.solana.com/tx/488CRbkJZxYSq6BuWhwyCRXn6GAWNxRU1epbuQ2ZfTuX3aBqepKtrw76jFb2XUZX6NfFKuRdaJKxgSBRRk1LJW2e?cluster=devnet) | 536625606 | −0.001 | Recipient |
 
-The [vault](https://explorer.solana.com/address/FitfZVxy9kAAW92tKeaJCX2g5casUoxo7tQW243dCV7A?cluster=devnet) cutoff was 536625465. The same token account retained 100 raw units. The connected wallet pays fees and receives rent refunds. Its net balance change includes these amounts. The separate replay verifier in SDK 0.3.0-rc.1 expects a distinct relay and cannot validate this combined payout. Inspect these transactions via Explorer.
+The [vault](https://explorer.solana.com/address/FitfZVxy9kAAW92tKeaJCX2g5casUoxo7tQW243dCV7A?cluster=devnet) cutoff was 536625465. The same token account retained 100 raw units. The connected wallet pays fees and receives rent refunds. Its net balance change includes these amounts. SDK 0.3.0-rc.2 accounts for both closed proof accounts and the claim fee when the recipient pays for recovery.
 
 ## Browser policy run
 

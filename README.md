@@ -20,7 +20,7 @@
 Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL and tokens without the original wallet’s signature**. The owner sets up a separate ML-DSA-44 recovery key while the wallet still works. At recovery, that key authorizes a specific destination and the new wallet signs the claim.
 
 > [!IMPORTANT]
-> **Solana devnet only · SDK 0.3.0-rc.1 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
+> **Solana devnet only · SDK 0.3.0-rc.2 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
 ## Create a vault in the browser
 
@@ -36,7 +36,7 @@ Phantom locked **0.001 SOL** and handed control of a [100-unit SPL token account
 
 [Replay the signed lock and claim](https://0xfreeai.github.io/q-day-continuity/#lab) · [Inspect the lock](https://explorer.solana.com/tx/4nBu78oNLWKNYyURtHNf72jWhZNLF3AzqGo1szmDZdRP4M1VV7UXCFrDEoXNjHCrxi22CnaTkZ7wo4xsX7vszAKB?cluster=devnet) · [Inspect the claim](https://explorer.solana.com/tx/3UDRbXGjnYBe1b7Y2i8wJzUrBD52LLCx4z5cNXfymozD3QbVCpLdPtzah5iYABtPPaf1CKJovT1NFJezwHiBHXY4?cluster=devnet)
 
-[Review all eight signatures and fees](docs/phantom-solflare.md). The lab checks the lock and claim against RPC metadata using the repository verifier. The npm release candidate does not yet support this fee and refund pattern. Wallet names describe the browser test. On-chain signatures identify public keys.
+[Review all eight signatures and fees](docs/phantom-solflare.md). The lab checks the lock and claim against RPC metadata using SDK 0.3.0-rc.2. The verifier separates the vault deposit from account rent refunds and network fees. Wallet names describe the browser test. On-chain signatures identify public keys.
 
 ### Guardian recovery
 
@@ -59,7 +59,7 @@ The graph uses each vault’s own cutoff as zero. The offsets describe policy ti
 Use Node 22 or later. For the full signing workflow, use Node 26. Review the [consumer dependency overrides](docs/sdk.md#install-a-local-build) before installing. npm ignores overrides defined inside a dependency.
 
 ```sh
-npm install @qdayguy/q-day-continuity@0.3.0-rc.1 @solana/web3.js@1.98.4
+npm install @qdayguy/q-day-continuity@0.3.0-rc.2 @solana/web3.js@1.98.4
 ```
 
 Save this as `verify.mjs` and run `node verify.mjs`. It only reads finalized devnet transactions.

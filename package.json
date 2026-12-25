@@ -1,11 +1,11 @@
 {
   "name": "@qdayguy/q-day-continuity",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.2",
   "description": "A protocol-neutral SDK for Solana post-quantum identity continuity, freeze-frame recovery, and state-preservation proofs.",
   "author": "0xFree",
   "repository": {
     "type": "git",
-    "url": "https://github.com/0XFREEAI/q-day-continuity.git"
+    "url": "git+https://github.com/0XFREEAI/q-day-continuity.git"
   },
   "bugs": {
     "url": "https://github.com/0XFREEAI/q-day-continuity/issues"
