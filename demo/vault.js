@@ -225,7 +225,9 @@ async function connect() {
   $("identity").textContent = a.address;
   $("session").hidden = false;
   await balance();
-  status("Connected to Solana devnet.");
+  status($("jupiterNote").hidden
+    ? "Connected to Solana devnet."
+    : "Devnet balance verified. Jupiter signing is unverified. Test the memo before opening a vault.");
 }
 async function balance() {
   const s = session;
@@ -237,6 +239,7 @@ async function balance() {
 }
 async function make(separate = false) {
   const s = session;
+  check(!s.previewFailed, "Jupiter signing check failed. Resolve the wallet warning and retest the memo or switch wallets.");
   const value = separate ? "0.001" : $("amountSol").value.trim();
   check(
     /^0\.\d{1,9}$/.test(value),
@@ -275,6 +278,7 @@ async function open() {
   const file = $("file").files[0],
     s = session;
   try {
+      check(!s.previewFailed, "Jupiter signing check failed. Retest the memo or switch wallets before opening the backup.");
     if (expected)
       check(
         file.size < 2048 && (await file.text()) === expected,
@@ -725,6 +729,10 @@ bind("testPreview", async () => {
   try {
     await checkPreview(rpc, s);
   } catch (error) {
+    if (session === s && !$("jupiterNote").hidden) {
+      s.previewFailed = true;
+      $("preflight").textContent = "Jupiter signature unverified. No transaction was sent. Cancel any wallet warning.";
+    }
     if (session === s)
       status(
         "Wallet check stopped. " +
@@ -735,6 +743,7 @@ bind("testPreview", async () => {
     return;
   }
   guard(s);
+  s.previewFailed = false;
   status(
     s.w.name +
       " signed the devnet memo. Signature verified locally. Nothing submitted. Vault transactions still require separate checks.",

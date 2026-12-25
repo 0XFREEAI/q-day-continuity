@@ -16,7 +16,7 @@ export async function walletCheck(browser, url) {
       };
       window.addEventListener("wallet-standard:app-ready", (e) =>
         e.detail.register({
-          name: "Fixture",
+          name: location.hash === "#jupiter-test" ? "Jupiter" : "Fixture",
           chains: account.chains,
           accounts: [account],
           features: {
@@ -135,6 +135,18 @@ export async function walletCheck(browser, url) {
   assert.equal(sends.length, 0);
   await p.click("#connect");
   assert.equal(await p.innerText("#summary"), "");
+  await p.goto(url.split("#")[0] + "#jupiter-test");
+  await p.reload();
+  await p.click("#connect");
+  await until("Jupiter signing is unverified");
+  await p.click("#testPreview");
+  await until("Nothing submitted");
+  await p.click("#make");
+  await until("Jupiter signing check failed");
+  await open(pass);
+  await until("before opening the backup");
+  assert.equal(await p.innerText("#summary"), "");
+  assert.equal(sends.length, 0);
   await p.close();
   console.log(
     "Wallet checks passed for wrong cluster, limits, backup restore, rejection and disconnect",
