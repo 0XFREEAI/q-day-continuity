@@ -181,3 +181,18 @@ export async function checkPreview(rpc, session) {
     throw Error("Invalid preview signature");
   // This transaction stays local after signing. Never return its signed bytes.
 }
+
+export function lockWaitMessage(slots, owner, prepared) {
+  const wait = "Locked. Wait " + slots + (slots === 1n ? " slot" : " slots");
+  if (owner)
+    return (
+      wait + ". Switch to the funded recovery wallet and reopen this backup."
+    );
+  return (
+    wait +
+    ", then refresh. " +
+    (prepared
+      ? "Keep this wallet connected to reuse the prepared key and reclaim cache rent."
+      : "Keep this wallet connected if it is your intended recipient.")
+  );
+}

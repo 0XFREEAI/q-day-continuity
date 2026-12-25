@@ -9,6 +9,7 @@ import {
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
+  lockWaitMessage,
   checkPreview,
   withBudget,
   checkedSign,
@@ -590,10 +591,7 @@ async function refresh() {
         }
       }
     } else if (slot <= r.cutoff)
-      note =
-        "Locked. Wait " +
-        (r.cutoff - slot + 1n) +
-        " slots, then refresh. Disconnect and reopen the backup with a different funded wallet to recover.";
+      note = lockWaitMessage(r.cutoff - slot + 1n, own, !!warm);
     else if (own)
       note =
         "Disconnect and switch to the new funded wallet. Reopen this backup to recover.";

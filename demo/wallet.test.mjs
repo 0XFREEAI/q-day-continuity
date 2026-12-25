@@ -9,6 +9,7 @@ import {
 } from "@qdayguy/q-day-continuity/web3";
 import {
   withBudget,
+  lockWaitMessage,
   checkPreview,
   checkedSign,
   chain,
@@ -223,4 +224,17 @@ test("owner signs only the expected sponsored lock, with the relay still unsigne
   );
   await assert.rejects(sign(), /Unexpected sponsored lock/);
   assert.equal(state.requests, 2);
+});
+
+test("only the vault owner needs to switch wallets while waiting for cutoff", () => {
+  assert.match(
+    lockWaitMessage(2n, true, false),
+    /Switch to the funded recovery wallet/,
+  );
+  for (const prepared of [true, false]) {
+    const note = lockWaitMessage(1n, false, prepared);
+    assert.match(note, /1 slot, then refresh.*Keep this wallet connected/);
+    assert.doesNotMatch(note, /disconnect|switch/i);
+    assert.equal(note.includes("reuse the prepared key"), prepared);
+  }
 });
