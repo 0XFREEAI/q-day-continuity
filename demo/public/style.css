@@ -1506,3 +1506,209 @@ dd {
     animation: none;
   }
 }
+
+/* Devnet film */
+.film-jump {
+  display: block;
+  width: fit-content;
+  color: var(--mint);
+  font: 13px var(--mono);
+  margin-top: 22px;
+}
+#recovery-film {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 78px);
+  border-bottom: 1px solid var(--line);
+}
+.film-screen {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #070b12;
+  box-shadow: 0 20px 70px #04050b80;
+}
+#film,
+#play-film {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+#play-film {
+  padding: 0;
+  border-radius: inherit;
+  border-color: #304454;
+  background:
+    radial-gradient(ellipse at 30% 40%, #0d625d55, transparent 59%),
+    radial-gradient(ellipse at 76% 64%, #592aa965, transparent 56%),
+    radial-gradient(#7dacc630 0.85px, transparent 1px) 0 0/20px 20px,
+    #070e19;
+}
+#play-film:focus-visible {
+  outline-offset: -5px;
+}
+#play-film svg {
+  width: 78%;
+  display: block;
+  margin: auto;
+  filter: drop-shadow(0 0 11px #70fcd94d);
+}
+#play-film circle {
+  transition: transform 0.35s;
+}
+#play-film:hover circle {
+  transform: scale(1.13);
+}
+.film-stamp {
+  position: absolute;
+  top: 5%;
+  inset-inline: 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  color: white;
+  font-size: clamp(16px, 1.55vw, 23px);
+  letter-spacing: -0.04em;
+}
+.film-stamp:last-child {
+  top: auto;
+  bottom: 5%;
+}
+.film-stamp span {
+  font: 12px var(--mono);
+  text-transform: uppercase;
+  color: var(--mint);
+  letter-spacing: 0.04em;
+}
+.film-copy h2 {
+  font-size: clamp(29px, 3.65vw, 54px);
+}
+.film-copy p {
+  color: #b3c2d0;
+  margin: 10px 0 20px;
+}
+.fee-number {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: clamp(16px, 1.4vw, 22px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.fee-number strong {
+  font-size: clamp(44px, 5vw, 74px);
+  letter-spacing: -0.07em;
+  line-height: 1.1;
+  color: var(--mint);
+}
+.fee-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font: clamp(12px, 1.05vw, 15px) var(--mono);
+  margin: 18px 0 8px;
+}
+.fee-row b {
+  font-weight: 500;
+  color: #cbdae6;
+}
+.fee-track {
+  background: #172331;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fee-track div {
+  height: 9px;
+  background: linear-gradient(90deg, #8965f6, #c99aff);
+  border-radius: inherit;
+  transform-origin: left;
+}
+.fee-track.saved div {
+  width: 64.634146%;
+  background: linear-gradient(90deg, #0ab89a, #6bffd0);
+}
+.film-copy .fee-note {
+  font-size: 13px;
+  margin: 15px 0 22px;
+  color: var(--sub);
+}
+.film-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font: 13px var(--mono);
+}
+#film-proof {
+  border-radius: 8px;
+  background: var(--mint);
+  color: #071912;
+  padding: 13px 18px;
+  font:
+    800 15px Manrope,
+    sans-serif;
+}
+.film-record {
+  display: inline-block;
+  margin: 18px 18px 0 0;
+  color: var(--sub);
+  font: 12px var(--mono);
+}
+@media (max-width: 830px) {
+  #recovery-film {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 590px;
+  }
+  .film-copy h2 {
+    font-size: clamp(28px, 7.6vw, 46px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .in-view #seal {
+    animation: unseal 3.8s cubic-bezier(0.19, 1, 0.22, 1) both;
+  }
+  .in-view .fee-track div {
+    animation: fee-rise 1s 0.2s cubic-bezier(0.19, 1, 0.22, 1) both;
+  }
+  .in-view .saved div {
+    animation-delay: 0.42s;
+  }
+  .in-view .fee-number strong {
+    animation: fee-show 0.65s 0.5s both;
+  }
+  @keyframes unseal {
+    from {
+      transform: rotate(-85deg) scale(0.62);
+      opacity: 0.25;
+    }
+    to {
+      transform: rotate(0) scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes fee-rise {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes fee-show {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

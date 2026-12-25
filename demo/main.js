@@ -1,3 +1,4 @@
+import "./film.js";
 import "./readiness.js";
 import "./field.js";
 import { certificate } from "./challenge.js";

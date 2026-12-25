@@ -55,6 +55,9 @@
             ><a href="#readiness">Check readiness <span>→</span></a>
           </div>
           <small>Experimental · Unaudited · Wallet optional for replay</small>
+          <a class="film-jump" href="#recovery-film"
+            >▶ &nbsp; Watch Phantom → Solflare &nbsp; · &nbsp; 24s</a
+          >
         </div>
         <div class="art">
           <canvas
@@ -79,6 +82,90 @@
           Register a recovery key while the original wallet still works.
           Optionally enroll three guardians before locking assets.
         </p>
+      </section>
+      <section
+        class="wrap block"
+        id="recovery-film"
+        aria-labelledby="film-title"
+      >
+        <div class="film-screen">
+          <video
+            hidden
+            id="film"
+            controls
+            playsinline
+            preload="none"
+            aria-label="Phantom to Solflare devnet recovery, 24 seconds"
+            aria-describedby="film-summary"
+          ></video>
+          <button id="play-film" aria-label="Play recovery video">
+            <span class="film-stamp">Q-Day Continuity <span>00:24</span></span>
+            <svg viewBox="-180 -180 360 360" aria-hidden="true">
+              <defs>
+                <linearGradient id="wire">
+                  <stop stop-color="#57ffca" />
+                  <stop offset="1" stop-color="#b887ff" />
+                </linearGradient>
+              </defs>
+              <g
+                id="seal"
+                stroke="url(#wire)"
+                stroke-width="0.9"
+                fill="none"
+              ></g>
+              <circle r="55" fill="#dcfff5" />
+              <path d="M-12 -20L22 0L-12 20Z" fill="#06161c" />
+            </svg>
+            <span class="film-stamp"
+              >Play recovery <span>Solana devnet</span></span
+            >
+          </button>
+        </div>
+        <div class="film-copy">
+          <div class="eyebrow">Wallet test &nbsp; / &nbsp; Solana devnet</div>
+          <h2 id="film-title">Phantom → Solflare</h2>
+          <p id="film-summary">
+            Phantom co-signed the lock, then disconnected. Solflare alone signed
+            all seven transactions to recover 0.001 SOL and control of 100 SPL
+            units.
+          </p>
+          <div class="fee-number">
+            <strong>35.37%</strong> lower recovery fees
+          </div>
+          <div class="fee-row">Standard · 8 txs <b>410,000 lamports</b></div>
+          <div class="fee-track"><div></div></div>
+          <div class="fee-row">Key reuse · 7 txs <b>265,000 lamports</b></div>
+          <div class="fee-track saved"><div></div></div>
+          <p class="fee-note">
+            Reusing the prepared ML-DSA-44 key saved one transaction. Fees
+            include priority fees and exclude setup, lock and refundable rent.
+          </p>
+          <div class="film-actions">
+            <a
+              id="film-proof"
+              href="#certificate?lock=Jjb25V1AqjTCiqP7YzrfygYoDtdpQnZm9mp36qGmzGY41QHhs9TT7RxNS2RoxNnoGQnCpNsNCxdtAY6wae8z7x2&amp;claim=4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n"
+              >Verify certificate ↗</a
+            >
+            <a
+              href="https://explorer.solana.com/tx/4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n?cluster=devnet"
+              target="_blank"
+              rel="noopener"
+              >Claim #536,943,104 ↗</a
+            >
+          </div>
+          <a
+            class="film-record"
+            href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/phantom-solflare.md#prepared-key-reuse"
+            >All 17 transactions ↗</a
+          >
+          <a class="film-record" id="film-source" href="recovery.mp4"
+            >Open MP4 ↗</a
+          >
+          <p id="film-error" role="status" hidden>
+            Playback failed. Open the MP4 directly or inspect the transaction
+            record.
+          </p>
+        </div>
       </section>
       <section id="challenge" class="wrap block">
         <div class="challenge-grid">

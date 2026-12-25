@@ -1,3 +1,4 @@
+import { checkFilm } from "./film-check.mjs";
 import { readinessChecks } from "./readiness-check.mjs";
 import { checkChallenge } from "./challenge-check.mjs";
 import { walletCheck } from "./wallet-check.mjs";
@@ -13,7 +14,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/transport-test.html")
     return res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>Socket test</title>");
   const path = req.url === "/" ? "/index.html" : req.url;
-  if (!/^\/(records\/)?[\w.-]+\.(html|js|css|json|svg|woff2)$/.test(path))
+  if (!/^\/(records\/)?[\w.-]+\.(html|js|css|json|svg|woff2|mp4)$/.test(path))
     return res.writeHead(404).end();
   try {
     const mime = {
@@ -22,6 +23,7 @@ const server = createServer(async (req, res) => {
       html: "text/html",
       json: "application/json",
       svg: "image/svg+xml",
+      mp4: "video/mp4",
       woff2: "font/woff2",
     };
     res.setHeader("Content-Type", mime[path.split(".").pop()]);
@@ -159,6 +161,7 @@ try {
         fullPage: true,
       });
   }
+  await checkFilm(browser, "http://127.0.0.1:" + server.address().port + "/");
   await readinessChecks(browser, "http://127.0.0.1:" + server.address().port + "/");
   await checkChallenge(browser, "http://127.0.0.1:" + server.address().port + "/");
   await walletCheck(browser, "http://127.0.0.1:" + server.address().port + "/");
