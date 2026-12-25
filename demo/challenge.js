@@ -198,12 +198,19 @@ function clearCertificate() {
   $("certBody").hidden = $("retryCert").hidden = $("publicUrl").hidden = true;
   $("copyCert").textContent = "Copy proof link";
 }
-$("dismiss").onclick = () => modal.close();
-modal.onclose = () => {
+// The native close event is queued. Clean up synchronously so a late event
+// cannot erase a proof URL opened immediately after dismissal.
+function dismiss() {
+  modal.close();
   clearCertificate();
   poll();
   if (location.hash.startsWith("#certificate?"))
     history.replaceState(null, "", location.pathname + location.search);
+}
+$("dismiss").onclick = dismiss;
+modal.oncancel = (event) => {
+  event.preventDefault();
+  dismiss();
 };
 export async function certificate(input) {
   clearCertificate();
@@ -284,7 +291,7 @@ function route() {
   if (location.hash.startsWith("#certificate?")) {
     const query = new URLSearchParams(location.hash.slice(13));
     certificate({ lock: query.get("lock"), claim: query.get("claim") });
-  } else if (modal.open) modal.close();
+  } else if (modal.open) dismiss();
 }
 window.addEventListener("hashchange", route);
 route();

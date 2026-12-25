@@ -104,12 +104,19 @@ export async function checkChallenge(browser, base) {
     const png = await readFile(await (await download).path());
     assert.equal(png.readUInt32BE(16), 1600);
     assert.equal(png.readUInt32BE(20), 900);
-    await p.click("#dismiss");
-    await p.goto(link);
+    // Trigger both actions in one task to exercise queued dialog events.
+    await p.evaluate((url) => {
+      document.querySelector("#dismiss").click();
+      location.href = url;
+    }, link);
     await p.waitForSelector("#certBody:visible");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#certificate", {state: "hidden"});
+    assert.equal(p.url(),base);
     await p.goto(link.replace(item.claim, "invalid"));
     await p.waitForSelector("#retryCert:visible");
     assert.equal(await p.isVisible("#certBody"), false);
+    await p.click("#dismiss");
     altered = true;
     await p.goto(link);
     await p.waitForFunction(() =>
