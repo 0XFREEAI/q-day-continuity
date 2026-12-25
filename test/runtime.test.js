@@ -4,11 +4,38 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createServer } from "node:http";
 import { Connection } from "@qdayguy/q-day-continuity/web3";
+import { checkSubscriptions, subscribe } from "../tools/subscription-check.mjs";
+import codec from "../runtime/notifications.cjs";
+
+test("slot notification and unsubscribe over a local WebSocket", () =>
+  checkSubscriptions(url => subscribe(Connection, url)));
+
+test("Solana notifications stay separate from ordinary replies and lifecycle events", () => {
+  const decode = msg => codec.decode(codec.encode(msg));
+  const params = { subscription: 0, result: null };
+  for (const name of ["slot", "account", "program", "logs", "signature", "slotsUpdates", "root"]) {
+    const method = name + "Notification";
+    assert.deepEqual(decode({ jsonrpc: "2.0", method, params }), { notification: method, params });
+  }
+  const reply = { jsonrpc: "2.0", id: 3, result: 42 };
+  assert.deepEqual(decode(reply), reply);
+  for (const invalid of [{method:"close"}, {id:1}, {notification:"open"}, {params:[]}])
+    assert.equal(decode({jsonrpc:"2.0", method:"slotNotification", params, ...invalid}), null);
+});
 
 test("Web3.js distribution files match the reviewed upstream build", () => {
   const read = name => readFileSync(new URL("../runtime/" + name, import.meta.url));
-  for (const [name, digest] of Object.entries(JSON.parse(read("checksums.json"))))
-    assert.equal(createHash("sha256").update(read(name)).digest("hex"), digest);
+  for (const [name, digest] of Object.entries(JSON.parse(read("checksums.json")))) {
+    let source = read(name).toString();
+    if (name === "browser.js" || name === "index.cjs") {
+      const arg = name === "browser.js" ? "notifications" : "require('./notifications.cjs')";
+      const call = "super(webSocketFactory, address, options, generate_request_id";
+      assert.ok(source.includes(call + ", " + arg + ");"));
+      source = source.replace(call + ", " + arg + ");", call + ");")
+        .replace("import notifications from './notifications.cjs';\n", "");
+    }
+    assert.equal(createHash("sha256").update(source).digest("hex"), digest);
+  }
 });
 
 test("Web3.js and Jayson handle JSON-RPC results and errors", async t => {

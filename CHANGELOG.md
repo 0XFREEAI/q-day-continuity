@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc.4
+
+- Upgrade rpc-websockets to 10.2.3 and adapt Solana subscription notifications in Node and browser builds.
+- Test notification delivery, unsubscribe and ordinary JSON-RPC replies.
+- Check the bundled Web3.js release against npm and OSV daily in GitHub Actions.
+
 ## 0.3.0-rc.3
 
 - Replace the Jayson 4 dependency path with Jayson 5.1.0. Clean installs no longer need consumer overrides.

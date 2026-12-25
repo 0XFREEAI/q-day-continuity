@@ -1,6 +1,6 @@
 {
   "name": "@qdayguy/q-day-continuity",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0-rc.4",
   "description": "A protocol-neutral SDK for Solana post-quantum identity continuity, freeze-frame recovery, and state-preservation proofs.",
   "author": "0xFree",
   "repository": {
@@ -72,7 +72,10 @@
     "buffer": "6.0.3",
     "jayson": "5.1.0",
     "node-fetch": "2.7.0",
-    "rpc-websockets": "9.3.10",
+    "rpc-websockets": "10.2.3",
     "superstruct": "2.0.2"
+  },
+  "devDependencies": {
+    "ws": "8.23.4"
   }
 }

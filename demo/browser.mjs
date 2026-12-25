@@ -1,10 +1,14 @@
 import { walletCheck } from "./wallet-check.mjs";
+import { build } from "esbuild";
+import { checkSubscriptions, subscribe } from "../tools/subscription-check.mjs";
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const server = createServer(async (req, res) => {
+  if (req.url === "/transport-test.html")
+    return res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>Socket test</title>");
   const path = req.url === "/" ? "/index.html" : req.url;
   if (!/^\/(records\/)?[\w.-]+\.(html|js|css|json|svg|woff2)$/.test(path))
     return res.writeHead(404).end();
@@ -26,6 +30,22 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
+  const transport = await browser.newPage();
+  try {
+    const bundle = await build({
+      stdin: {
+        contents: 'import {Connection} from "@qdayguy/q-day-continuity/web3"; window.checkSlot = url => (' + subscribe.toString() + ')(Connection, url);',
+        resolveDir: process.cwd(),
+      },
+      inject: ["shim.js"], bundle: true, platform: "browser", write: false,
+    });
+    await transport.goto("http://127.0.0.1:" + server.address().port + "/transport-test.html");
+    await transport.addScriptTag({ content: bundle.outputFiles[0].text });
+    await checkSubscriptions(url => transport.evaluate(u => window.checkSlot(u), url));
+    console.log("Browser WebSocket subscription verified");
+  } finally {
+    await transport.close();
+  }
   const page = await browser.newPage({
     viewport: { width: 1400, height: 970 },
   });

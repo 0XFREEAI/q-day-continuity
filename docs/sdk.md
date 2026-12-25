@@ -1,4 +1,4 @@
-# Q-Day SDK · 0.3.0-rc.3
+# Q-Day SDK · 0.3.0-rc.4
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
@@ -17,7 +17,7 @@ Earlier releases pulled in Jayson 4 through Web3.js. If you added overrides only
 Run `npm pack` in the repository root and install the resulting tarball in your consumer project.
 
 ```sh
-npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.3.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.4.tgz
 ```
 
 ## Verify a real recovery

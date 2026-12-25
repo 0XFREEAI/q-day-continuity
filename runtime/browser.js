@@ -1,3 +1,4 @@
+import notifications from './notifications.cjs';
 import { Buffer } from 'buffer';
 import { ed25519 } from '@noble/curves/ed25519';
 import BN from 'bn.js';
@@ -3546,7 +3547,7 @@ class RpcWebSocketClient extends CommonClient {
       }
       return rpc;
     };
-    super(webSocketFactory, address, options, generate_request_id);
+    super(webSocketFactory, address, options, generate_request_id, notifications);
     this.underlyingSocket = void 0;
   }
   call(...args) {

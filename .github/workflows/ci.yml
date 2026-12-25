@@ -25,6 +25,7 @@ jobs:
           cd "$(mktemp -d)"
           echo '{"private":true}' > package.json
           npm install --ignore-scripts "$RUNNER_TEMP/$archive"
+          node -e "const p = require('./package-lock.json').packages; if (Object.values(p).some(x => x.deprecated)) throw Error('Deprecated dependency in SDK install')"
           npm audit --audit-level=moderate
           npm ls --all
           node --input-type=module -e "import '@qdayguy/q-day-continuity'; import '@qdayguy/q-day-continuity/web3'; import '@qdayguy/q-day-continuity/devnet'; import '@qdayguy/q-day-continuity/client'"

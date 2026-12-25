@@ -3,6 +3,12 @@
 This repository contains experimental custody code deployed on Solana devnet.
 Use disposable test keys and assets only. The fixtures discard signing keys.
 
+## Web3.js monitoring
+
+The [GitHub Actions monitor](https://github.com/0XFREEAI/q-day-continuity/actions/workflows/web3-security.yml) runs daily at 06:23 UTC, on relevant pushes to main and on manual dispatch. It checks the embedded version against npm and OSV, checks the upstream archive integrity and deprecation metadata, verifies local files and audits installed dependencies. Run `node tools/web3-security.mjs` from a checkout to check the feeds.
+
+A failed check appears in GitHub Actions. Notifications follow GitHub account settings. Review the advisory identifiers or feed error in the failed run. Verify any proposed upstream update and run the compatibility tests before release. The workflow has read-only repository permissions and never installs an update automatically.
+
 ## Scope
 
 The on-chain vault verifies ML-DSA-44 with prepared keys. The Solana

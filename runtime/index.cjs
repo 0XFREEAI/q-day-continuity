@@ -4298,7 +4298,7 @@ class RpcWebSocketClient extends rpcWebsockets.CommonClient {
       }
       return rpc;
     };
-    super(webSocketFactory, address, options, generate_request_id);
+    super(webSocketFactory, address, options, generate_request_id, require('./notifications.cjs'));
     this.underlyingSocket = void 0;
   }
   call(...args) {

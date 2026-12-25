@@ -1,0 +1,29 @@
+name: Web3 security monitor
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['runtime/**', 'tools/web3-security.mjs', 'package*.json', '.github/workflows/web3-security.yml']
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Check pinned Web3.js against npm and OSV
+        run: node tools/web3-security.mjs
+      - name: Audit installed dependencies and verify runtime files
+        if: always()
+        run: |
+          npm ci --ignore-scripts
+          node --test test/runtime.test.js test/web3-security.test.js
+          npm audit --audit-level=moderate

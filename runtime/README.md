@@ -1,8 +1,8 @@
 # Solana compatibility runtime
 
-The WebSocket transport is pinned to rpc-websockets 9.3.10. npm marks this version deprecated. A test with 10.2.3 failed to deliver slot notifications. Verify subscription callbacks and transaction confirmation before changing major versions.
+The SDK uses rpc-websockets 10.2.3. The transport expects an explicit notification field for messages without an ID. [The adapter](notifications.cjs) maps the seven Solana subscription methods supported by this runtime to that field. Requests and ordinary replies keep their original wire format.
 
-These files are unmodified from the [MIT-licensed Web3.js 1.98.4 package](https://www.npmjs.com/package/@solana/web3.js/v/1.98.4). The SDK maintains its own dependency manifest so that the synchronous transaction API can use Jayson 5.1.0. No third-party installation scripts run. Both builds import Jayson’s browser client. The SDK lists all external runtime packages directly for npm auditing.
+The files below come from the [MIT-licensed Web3.js 1.98.4 package](https://www.npmjs.com/package/@solana/web3.js/v/1.98.4). The Node and browser builds pass the adapter as the fifth CommonClient constructor argument. The browser build also imports it. The SDK lists runtime dependencies directly for npm auditing, including Jayson 5.1.0.
 
 | Upstream path | SDK path |
 | --- | --- |
@@ -17,4 +17,4 @@ To reproduce, run `npm pack @solana/web3.js@1.98.4 --ignore-scripts --json` in a
 sha512-vv9lfnvjUsRiq//+j5pBdXig0IQdtzA0BRZ3bXEP4KaIyF1CcaydWqgyzQgfZMNIsWNWmG+AUHwPy4AHOD6gpw==
 ```
 
-The upstream builds are copied, so npm audit cannot detect advisories in Web3.js itself. Review upstream advisories separately. When updating, compare imports in both builds against the dependency manifest, update the license and checksums, and rerun SDK, browser and isolated installation tests.
+The runtime test reverses only the documented adapter changes before checking the upstream digests. The [security monitor](../.github/workflows/web3-security.yml) checks the version and integrity in [upstream.json](upstream.json) against npm and queries npm and OSV for advisories. When updating, review imports and dependencies, update the license, metadata and digests, and rerun SDK, browser and isolated installation tests.
