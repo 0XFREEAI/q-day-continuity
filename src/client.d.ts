@@ -103,6 +103,7 @@ export interface ProofInput extends VaultRef {
   signProof?: (message: Uint8Array) => Uint8Array | Promise<Uint8Array>;
   cacheSigner?: Keypair;
 }
+type LockInput = ProofInput & { retainCache?: boolean };
 export interface Plan {
   frame: PublicKey;
   relay: PublicKey;
@@ -112,6 +113,7 @@ export interface Plan {
 export interface ProofPlan extends Plan {
   upload: PublicKey;
   cache: PublicKey;
+  retainedCache?: PublicKey;
   proof: {
     message: Uint8Array;
     chunks: { offset: number; bytes: Uint8Array }[];
@@ -140,7 +142,7 @@ export type Enrollment = Omit<VaultRef, "frame"> & {
   delay?: bigint;
   position?: Address;
 };
-type Claim = ProofInput & { destination: Address };
+type Claim = ProofInput & { destination: Address; preparedCache?: Address };
 type Policy = ProofInput &
   (
     | {
@@ -152,12 +154,11 @@ type Policy = ProofInput &
   );
 type Result = Promise<{
   frame: string;
+  retainedCache?: string;
   signature: string;
   signatures: readonly string[];
 }>;
-export function readVault(
-  input: VaultRef,
-): Promise<{
+export function readVault(input: VaultRef): Promise<{
   frame: PublicKey;
   token: PublicKey;
   policy: PublicKey;
@@ -165,7 +166,9 @@ export function readVault(
   upload: PublicKey;
   slot: bigint;
   prefix: Uint8Array | null;
-  tokenAccount: import("@qdayguy/q-day-continuity/web3").AccountInfo<Buffer> | null;
+  tokenAccount:
+    | import("@qdayguy/q-day-continuity/web3").AccountInfo<Buffer>
+    | null;
   record: ReturnType<typeof decodeVaultFrame>;
   config: ReturnType<typeof import("./index.js").decodePolicy> | null;
 }>;
@@ -178,18 +181,18 @@ export function buildRelease(input: {
   relay: Address;
 }): TransactionInstruction;
 export function createEnrollmentPlan(input: Enrollment): Promise<Plan>;
-export function createLockPlan(input: ProofInput): Promise<ProofPlan>;
+export function createLockPlan(input: LockInput): Promise<ProofPlan>;
 export function createRecoveryPlan(input: Claim): Promise<ProofPlan>;
 export function createVaultPlan(
   input:
     | Policy
-    | (ProofInput & { action: "lock" })
+    | (LockInput & { action: "lock" })
     | (Claim & { action: "recover" }),
 ): Promise<ProofPlan>;
 export function sendPlan(
   input: Execution & { connection: Connection; plan: Plan },
 ): Promise<readonly string[]>;
 export function enrollVault(input: Enrollment & Execution): Result;
-export function lockVault(input: ProofInput & Execution): Result;
+export function lockVault(input: LockInput & Execution): Result;
 export function recoverVault(input: Claim & Execution): Result;
 export function applyPolicy(input: Policy & Execution): Result;

@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { PublicKey, Keypair } from "@qdayguy/q-day-continuity/web3";
 import {
   createRecoveryPlan,
+  createLockPlan,
   decodeVaultFrame,
   deriveVaultAddresses,
   buildAppend,
@@ -120,7 +121,7 @@ test("instruction builders bind account order, signer flags and Borsh arguments"
     /offset/,
   );
 });
-test("recovery plan verifies devnet, frame PDA, token authority and PQ proof", async () => {
+function proofFixture() {
   const f = fixture(),
     destination = Keypair.generate().publicKey,
     keys = generateKeyPairSync("ml-dsa-44");
@@ -172,7 +173,7 @@ test("recovery plan verifies devnet, frame PDA, token authority and PQ proof", a
     ]),
   );
   const sig = sign(null, msg, keys.privateKey);
-  const plan = await createRecoveryPlan({
+  const input = {
     connection: rpc,
     frame: f.addresses.frame,
     token: f.token,
@@ -181,7 +182,12 @@ test("recovery plan verifies devnet, frame PDA, token authority and PQ proof", a
     relay: f.relay,
     recoveryPublicKey: pub,
     recoverySignature: sig,
-  });
+  };
+  return { input, rpc, f, keyHash, tokenData, keys };
+}
+test("recovery plan verifies devnet, frame PDA, token authority and PQ proof", async () => {
+  const { input } = proofFixture();
+  const plan = await createRecoveryPlan(input);
   assert.equal(plan.transactions.length, 8);
   assert.equal(plan.proof.chunks.length, 5);
   assert.equal(
@@ -259,4 +265,95 @@ test("relay retries identical signed bytes and validates all batches before send
   assert.equal(sends.length, 2);
   assert.deepEqual(sends[0], sends[1]);
   assert.deepEqual(events, ["signed", "confirmed"]);
+});
+
+test("sponsored lock retains only on request and still requires owner signature", async () => {
+  const { input, f, tokenData, keys } = proofFixture();
+  f.data.writeBigUInt64LE(90n, 40);
+  f.data.writeBigUInt64LE(0n, 200);
+  f.owner.toBuffer().copy(tokenData, 32);
+  const lock = { ...input, signProof: (m) => sign(null, m, keys.privateKey) };
+  const ordinary = await createLockPlan(lock);
+  assert.equal(ordinary.retainedCache, undefined);
+  assert.equal(ordinary.transactions.at(-1).instructions.length, 3);
+  const retained = await createLockPlan({ ...lock, retainCache: true });
+  assert(retained.retainedCache.equals(retained.cache));
+  const final = retained.transactions.at(-1).instructions;
+  assert.equal(final.length, 2);
+  assert(final[1].keys.some((k) => k.pubkey.equals(f.owner) && k.isSigner));
+  assert(
+    final[1].keys.some((k) => k.pubkey.equals(retained.cache) && !k.isWritable),
+  );
+  await assert.rejects(
+    createLockPlan({ ...lock, retainCache: true, relay: f.owner }),
+    /non-owner/,
+  );
+  await assert.rejects(
+    createLockPlan({ ...lock, retainCache: "yes" }),
+    /retention flag/,
+  );
+});
+
+function warmFixture() {
+  const { input, f, keyHash, rpc } = proofFixture();
+  const data = Buffer.alloc(20616);
+  Buffer.concat([Buffer.from("QDAYKEY3"), keyHash, f.relay.toBuffer()]).copy(
+    data,
+  );
+  const previous = { owner: DEVNET_PROGRAM_ID, executable: false, data };
+  rpc.getAccountInfo = async () => previous;
+  return {
+    input: { ...input, preparedCache: Keypair.generate().publicKey },
+    previous,
+  };
+}
+test("warm recovery skips only prep, keeps the full proof and refunds the relay", async () => {
+  const { input } = warmFixture();
+  const plan = await createRecoveryPlan(input);
+  assert.equal(plan.transactions.length, 7);
+  assert.equal(plan.signers.length, 0);
+  assert.equal(plan.proof.chunks.length, 5);
+  assert(
+    Buffer.concat(plan.proof.chunks.map((c) => c.bytes)).equals(
+      Buffer.concat([input.recoveryPublicKey, input.recoverySignature]),
+    ),
+  );
+  const [, claim, release] = plan.transactions.at(-1).instructions;
+  assert(claim.data.equals(disc("recover_vault")));
+  assert(claim.keys[6].pubkey.equals(input.preparedCache));
+  assert(release.data.equals(disc("release_cache")));
+  assert(release.keys[0].pubkey.equals(input.preparedCache));
+  assert(release.keys[1].pubkey.equals(input.relay));
+  await assert.rejects(
+    createRecoveryPlan({ ...input, destination: Keypair.generate().publicKey }),
+    /invalid signature/,
+  );
+  await assert.rejects(
+    createRecoveryPlan({ ...input, cacheSigner: Keypair.generate() }),
+    /cache options/,
+  );
+  await assert.rejects(
+    createRecoveryPlan({ ...input, retainCache: true }),
+    /non-owner/,
+  );
+});
+test("missing, malformed, rotated or wrong-relay caches fail closed", async () => {
+  for (const mutate of [
+    (a) => (a.executable = true),
+    (a) => (a.owner = Keypair.generate().publicKey),
+    (a) => (a.data = a.data.subarray(0, 20615)),
+    (a) => (a.data[0] ^= 1),
+    (a) => (a.data[8] ^= 1),
+    (a) => (a.data[40] ^= 1),
+  ]) {
+    const { input, previous } = warmFixture();
+    mutate(previous);
+    await assert.rejects(createRecoveryPlan(input), /wrong cache/);
+  }
+  const { input } = warmFixture();
+  input.connection.getAccountInfo = async () => null;
+  await assert.rejects(createRecoveryPlan(input), /cache unavailable/);
+  const cold = await createRecoveryPlan({ ...input, preparedCache: undefined });
+  assert.equal(cold.transactions.length, 8);
+  assert(!cold.cache.equals(input.preparedCache));
 });

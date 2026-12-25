@@ -1,4 +1,4 @@
-# Q-Day SDK · 0.3.0-rc.5
+# Q-Day SDK · 0.3.0-rc.6
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
@@ -17,7 +17,7 @@ Earlier releases pulled in Jayson 4 through Web3.js. If you added overrides only
 Run `npm pack` in the repository root and install the resulting tarball in your consumer project.
 
 ```sh
-npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.5.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.6.tgz
 ```
 
 ## Verify a real recovery
@@ -137,7 +137,7 @@ The slot clock can advance while an upload is in progress.
 
 Inspect createEnrollmentPlan, createLockPlan, createRecoveryPlan or
 createVaultPlan before submission. Use trusted plans only. A relay funds
-rent for proof storage and a 20,616-byte verifier cache. The last transaction
+rent for proof storage and a 20,616-byte verifier cache. By default the last transaction
 releases the cache atomically with the vault action. Securely retain the
 original signature and cache signer for a resumable session. Rebuild with
 the same recoverySignature and cacheSigner after checking chain state.
@@ -157,3 +157,66 @@ further submissions and cannot undo transactions already sent.
 The package targets the deployed devnet vault. It does not support mainnet
 custody. The SDK delegates key generation, backup, protection and signing to
 the caller. No production security audit has been completed.
+
+
+### Reuse a prepared ML-DSA-44 key on devnet
+
+This opt-in SDK path requires a sponsored lock with
+a relay different from the original owner. The same relay must submit recovery
+to reclaim the cache rent. The owner signs the lock. The destination signs
+the claim. The relay cannot authorize recovery with the cache alone.
+
+```js
+const locked = await sdk.lockVault({ ...lockInput, retainCache: true });
+// Save this public address alongside the vault address.
+const preparedCache = locked.retainedCache;
+if (!preparedCache) throw Error("Missing retained cache");
+// After cutoff, use a new signature for the destination-specific message.
+const recovered = await sdk.recoverVault({ ...claimInput, preparedCache });
+```
+
+When using the plan builders, persist the lock plan's cache address before
+sending any transactions. The lock does the usual preparation and leaves the
+20,616-byte program account open. Recovery still uploads all 3,732 bytes.
+The SDK checks program ownership, layout, recovery key fingerprint and refund
+relay. The program verifies the fresh signature and releases the cache in
+the claim transaction. Only one claim can consume that cache.
+
+The relay fronts rent until the claim or a separate release. Use
+`buildRelease({cache, relay})` signed by the original funding relay for an
+abandoned cache, including after key rotation. A missing, mismatched or
+closed cache fails explicitly. Reconcile any pending signatures, then
+omit `preparedCache` for the normal fresh preparation path, using the
+active key and a valid relay. Reuse the original proof bytes for an
+existing partial upload. Never mix `preparedCache` and `cacheSigner`.
+Losing the funding relay can strand its rent but does not disable ordinary recovery.
+
+### Reproduce the matched comparison
+
+`node tools/bench-cache.mjs > bench.log` uses the existing
+`QDAY_DEVNET_PAYER` file and `QDAY_DEVNET_PAYER_ADDRESS` check. Run with a
+dedicated devnet payer only. It creates two disposable vaults with the same
+test ML-DSA key. Each lock and claim signs a distinct message. The fee payer
+also serves as the recipient. Test accounts leave rent on devnet. Do not use
+this ephemeral setup with valuable assets. An interrupted run can strand test
+deposits and account rent.
+
+`node tools/measure-cache.mjs bench.log` reads finalized transactions,
+compares the uploaded public keys, verifies the claims and reports the lock
+and recovery totals separately in CU and lamports. It does not sign or submit.
+
+#### Matched devnet run
+
+| Phase | [Fresh cache](https://explorer.solana.com/tx/2PSk1CsSZcEDsTUL9i3ok53aro3HCZe9MP9FH3N5dyDajqDohehKyXYEoizhqPnzPkwdMZN2haqLeSKhZJ1qoP3A?cluster=devnet) | [Retained cache](https://explorer.solana.com/tx/d7jdLePcrTMMZ5AqQ47bRdhHLSQrxgXGLu1eyMucUYaAmrYsShVUumTtn1FJKbZbxJP9pSctBmU1g2BmZE9jzHv?cluster=devnet) |
+| --- | ---: | ---: |
+| Lock CU including preparation | 1,396,587 | 1,393,922 |
+| Recovery preparation transaction CU | 1,083,865 | Skipped |
+| Recovery CU including all proof uploads | 1,395,306 | 310,217 |
+| Recovery fees in lamports | 45,009 | 35,007 |
+| Lock plus recovery CU | 2,791,893 | 1,704,139 |
+
+Both locks spent 1,083,865 CU on the initial preparation transaction.
+Retaining the account tied up 53,415,800 lamports until recovery.
+The comparison excludes setup, enrollment and cleanup. Results are for
+one pair of devnet vaults at 1 micro-lamport per CU. They are not guaranteed
+for other keys, vaults or fee settings. [Finalized transaction records](https://github.com/0XFREEAI/q-day-continuity/blob/main/test/fixtures/devnet-prepared-cache.json).

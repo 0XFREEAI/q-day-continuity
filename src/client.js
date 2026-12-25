@@ -523,6 +523,21 @@ export async function createVaultPlan(input) {
   const lock = action === "lock",
     exit = action === "exit",
     claim = exit || action === "recover";
+  const retain = input.retainCache === true;
+  const reuse = input.preparedCache !== undefined;
+  check(
+    input.retainCache === undefined || typeof input.retainCache === "boolean",
+    "invalid retention flag",
+  );
+  // Only a non-owner relay can reclaim the rent as part of recovery.
+  check(
+    !retain || (lock && !record.owner.equals(relay)),
+    "retention needs a non-owner lock relay",
+  );
+  check(
+    !reuse || (action === "recover" && input.cacheSigner === undefined),
+    "invalid cache options",
+  );
   const id = actions.indexOf(action);
   check(lock || claim || id >= 0, "invalid action");
   check(
@@ -663,12 +678,15 @@ export async function createVaultPlan(input) {
         }),
       ),
     );
-  const cache = input.cacheSigner ?? Keypair.generate(),
-    c = cache.publicKey;
+  // Never substitute an untrusted address for a new account signer.
+  const cache = reuse ? null : (input.cacheSigner ?? Keypair.generate());
+  const c = reuse ? pk(input.preparedCache) : cache.publicKey;
   const previous = await connection.getAccountInfo(c, "confirmed");
+  check(!reuse || previous, "prepared cache unavailable");
   if (previous) {
     check(
-      previous.owner.equals(program) &&
+      !previous.executable &&
+        previous.owner.equals(program) &&
         previous.data.length === CACHE_SIZE &&
         previous.data
           .subarray(0, 72)
@@ -718,13 +736,16 @@ export async function createVaultPlan(input) {
         );
   if (exit) final.keys.push(meta(policy));
   transactions.push(
-    tx(budget(500000), final, buildRelease({ cache: c, relay })),
+    retain
+      ? tx(budget(500000), final)
+      : tx(budget(500000), final, buildRelease({ cache: c, relay })),
   );
   return {
     frame,
     relay,
     upload,
     cache: c,
+    ...(retain ? { retainedCache: c } : {}),
     transactions,
     signers: previous ? [] : [cache],
     proof: { message, chunks },
@@ -836,6 +857,9 @@ async function execute(input, plan) {
   const signatures = await sendPlan({ ...input, plan });
   return {
     frame: String(plan.frame),
+    ...(plan.retainedCache
+      ? { retainedCache: String(plan.retainedCache) }
+      : {}),
     signatures,
     signature: signatures.at(-1),
   };

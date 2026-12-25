@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc.6
+
+- Add opt-in ML-DSA-44 prepared key reuse for sponsored vaults. Use retainCache at lock and preparedCache at recovery with the same non-owner relay.
+- Validate cache ownership, format, key fingerprint and refund relay before reuse. Keep full signature verification and the default immediate release behavior.
+- Include matched devnet measurements and regression tests for missing or mismatched caches.
+
 ## 0.3.0-rc.5
 
 - Check RPC history before subscribing to a signature that may already be finalized. Preserve execution errors and use live confirmation for pending transactions or unavailable history.

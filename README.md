@@ -20,13 +20,17 @@
 Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL and tokens without the original wallet’s signature**. The owner sets up a separate ML-DSA-44 recovery key while the wallet still works. At recovery, that key authorizes a specific destination and the new wallet signs the claim.
 
 > [!IMPORTANT]
-> **Solana devnet only · SDK 0.3.0-rc.5 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
+> **Solana devnet only · SDK 0.3.0-rc.6 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
 ## Read-only recovery simulator
 
 [Open the simulator](https://0xfreeai.github.io/q-day-continuity/#readiness) to explore a hypothetical loss of wallet access. Enter a public **devnet** address or try the sample vault. The browser queries Solana devnet directly without requesting signatures. Shared links contain the address and require a fresh scan. JSON downloads preserve the scan’s slot range.
 
 The report separates direct SOL and token balances from registered, locked and recovered vaults. It checks the vault PDA and asset commitment, reads guardian policies and looks for supported Orca and Raydium position NFTs. It inspects up to four locked vaults, 24 single-unit candidate mints and four position matches. These are separate finalized reads. Position liquidity is raw. An inventory cannot establish key possession, future quantum risk or guaranteed recovery.
+
+## Prepared key reuse on devnet
+
+A sponsored lock can retain the ML-DSA-44 prepared key for recovery. In a [matched devnet run](docs/sdk.md#matched-devnet-run), recovery used 310,217 CU across seven transactions, down from 1,395,306 CU across eight. Both paths verify the full signature. Retaining the cache ties up rent until the funding relay releases it. The browser and SDK defaults still use fresh preparation.
 
 ## Public recovery challenge
 
@@ -50,7 +54,7 @@ Phantom locked **0.001 SOL** and handed control of a [100-unit SPL token account
 
 [Replay the signed lock and claim](https://0xfreeai.github.io/q-day-continuity/#lab) · [Inspect the lock](https://explorer.solana.com/tx/4nBu78oNLWKNYyURtHNf72jWhZNLF3AzqGo1szmDZdRP4M1VV7UXCFrDEoXNjHCrxi22CnaTkZ7wo4xsX7vszAKB?cluster=devnet) · [Inspect the claim](https://explorer.solana.com/tx/3UDRbXGjnYBe1b7Y2i8wJzUrBD52LLCx4z5cNXfymozD3QbVCpLdPtzah5iYABtPPaf1CKJovT1NFJezwHiBHXY4?cluster=devnet)
 
-[Review all eight signatures and fees](docs/phantom-solflare.md). The lab checks the lock and claim against RPC metadata using SDK 0.3.0-rc.5. The verifier separates the vault deposit from account rent refunds and network fees. Wallet names describe the browser test. On-chain signatures identify public keys.
+[Review all eight signatures and fees](docs/phantom-solflare.md). The lab checks the lock and claim against RPC metadata using SDK 0.3.0-rc.6. The verifier separates the vault deposit from account rent refunds and network fees. Wallet names describe the browser test. On-chain signatures identify public keys.
 
 ### Guardian recovery
 
@@ -73,7 +77,7 @@ The graph uses each vault’s own cutoff as zero. The offsets describe policy ti
 Use Node 22 or later. For the full signing workflow, use Node 26. The SDK includes a [Web3.js compatibility runtime](docs/sdk.md#runtime-dependencies). No consumer overrides are required.
 
 ```sh
-npm install @qdayguy/q-day-continuity@0.3.0-rc.5
+npm install @qdayguy/q-day-continuity@0.3.0-rc.6
 ```
 
 Save this as `verify.mjs` and run `node verify.mjs`. It only reads finalized devnet transactions.
