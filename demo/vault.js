@@ -133,7 +133,42 @@ function walletNotice() {
       " advertises devnet support. Check the wallet network and cancel any flagged request."
     : "";
 }
+let sponsor, warm;
+function retained(v, s) {
+  return account(v.seed, "retained/v1/" + s.a.address);
+}
+function ensurePair(owner, other) {
+  guard(owner);
+  check(
+    sponsor === other &&
+      !incompatibility(other.w) &&
+      other.w.accounts.some(
+        (a) => a.address === other.a.address && eligible(a),
+      ),
+    "Recovery wallet changed. Select it again.",
+  );
+}
+async function chooseRelay() {
+  const owner = session,
+    w = providers[Number($("relayWallet").value)];
+  check(
+    w && w !== owner.w && !incompatibility(w),
+    "Select a separate devnet wallet.",
+  );
+  const { accounts } = await w.features["standard:connect"].connect();
+  guard(owner);
+  const a = accounts.find(eligible);
+  check(
+    a &&
+      a.address !== owner.a.address &&
+      String(new PublicKey(a.publicKey)) === a.address,
+    "Select a different devnet account.",
+  );
+  sponsor = { w, a, publicKey: new PublicKey(a.publicKey) };
+  await refresh();
+}
 function close() {
+  sponsor = warm = null;
   progress();
   for (const id of ["g0", "g1", "g2", "candidate"]) $(id).value = "";
   $("livePolicy").hidden = $("roster").hidden = true;
@@ -227,9 +262,11 @@ async function connect() {
   $("identity").textContent = a.address;
   $("session").hidden = false;
   await balance();
-  status($("jupiterNote").hidden
-    ? "Connected to Solana devnet."
-    : "Devnet balance verified. Jupiter signing is unverified. Test the memo before opening a vault.");
+  status(
+    $("jupiterNote").hidden
+      ? "Connected to Solana devnet."
+      : "Devnet balance verified. Jupiter signing is unverified. Test the memo before opening a vault.",
+  );
 }
 async function balance() {
   const s = session;
@@ -241,7 +278,10 @@ async function balance() {
 }
 async function make(separate = false) {
   const s = session;
-  check(!s.previewFailed, "Jupiter signing check failed. Resolve the wallet warning and retest the memo or switch wallets.");
+  check(
+    !s.previewFailed,
+    "Jupiter signing check failed. Resolve the wallet warning and retest the memo or switch wallets.",
+  );
   const value = separate ? "0.001" : $("amountSol").value.trim();
   check(
     /^0\.\d{1,9}$/.test(value),
@@ -280,7 +320,10 @@ async function open() {
   const file = $("file").files[0],
     s = session;
   try {
-      check(!s.previewFailed, "Jupiter signing check failed. Retest the memo or switch wallets before opening the backup.");
+    check(
+      !s.previewFailed,
+      "Jupiter signing check failed. Retest the memo or switch wallets before opening the backup.",
+    );
     if (expected)
       check(
         file.size < 2048 && (await file.text()) === expected,
@@ -389,6 +432,8 @@ function roles(v, r, c, slot, fields) {
   $("accept").hidden = !candidate || slot < c.ready;
 }
 async function refresh() {
+  warm = null;
+  $("sponsorship").hidden = $("refundCache").hidden = true;
   progress();
   $("roster").hidden = $("livePolicy").hidden = true;
   action = null;
@@ -436,7 +481,7 @@ async function refresh() {
       config,
       tokenAccount: t,
       prefix,
-    } = await sdk.readVault(base(v, s));
+    } = await sdk.readVault(base(v, sponsor || s));
     guard(s);
     check(
       (config || !v.separate) &&
@@ -455,6 +500,32 @@ async function refresh() {
       State: r.migrated ? "Recovered" : locked ? "Locked" : "Registered",
       Proof: (prefix?.length || 0) + " / 3732 bytes",
     });
+    if (locked || !own || slot >= r.cutoff) sponsor = null;
+    if (!own) {
+      const cache = retained(v, s).publicKey;
+      const info = await rpc.getAccountInfo(cache);
+      guard(s);
+      if (
+        info &&
+        !info.executable &&
+        info.owner.equals(sdk.DEVNET_PROGRAM_ID) &&
+        info.data.length === 20616 &&
+        info.data
+          .subarray(0, 72)
+          .equals(
+            Buffer.concat([
+              Buffer.from("QDAYKEY3"),
+              v.hash,
+              s.publicKey.toBuffer(),
+            ]),
+          )
+      ) {
+        warm = cache;
+        fields.Cache = cache;
+        fields["Rent"] = sol(info.lamports);
+        $("refundCache").hidden = false;
+      }
+    }
     if (config && !r.migrated && locked) roles(v, r, config, slot, fields);
     if (config && !locked) {
       fields.Delay = config.delay + " slots";
@@ -481,11 +552,42 @@ async function refresh() {
           "Registration expired before locking. No SOL deposit was made. Create a new backup to start again.";
       else if (!own) note = "Connect the original wallet to lock.";
       else {
-        action = "Lock " + sol(v.deposit);
-        note =
-          "Lock " +
-          sol(v.deposit) +
-          " and 100 test units before cutoff. Up to 8 approvals. Temporary proof and verifier rent returns on success.";
+        const choices = providers.flatMap((w, i) =>
+          w === s.w || incompatibility(w) ? [] : [new Option(w.name, i)],
+        );
+        $("sponsorship").hidden = !choices.length;
+        const selected = $("relayWallet").value;
+        $("relayWallet").replaceChildren(...choices);
+        if (choices.some((o) => o.value === selected))
+          $("relayWallet").value = selected;
+        $("relayWallet").hidden = $("chooseRelay").hidden = !!sponsor;
+        $("standardLock").hidden = !sponsor;
+        if (sponsor) {
+          const other = sponsor;
+          const cache = retained(v, other).publicKey;
+          const [funds, existing, rent] = await Promise.all([
+            rpc.getBalance(other.publicKey),
+            rpc.getAccountInfo(cache),
+            rpc.getMinimumBalanceForRentExemption(20616),
+          ]);
+          ensurePair(s, other);
+          fields.Sponsor = other.publicKey;
+          fields.Balance = sol(funds);
+          fields.Cache = cache;
+          fields["Cache rent"] = sol(existing?.lamports ?? rent);
+          note =
+            "Keep the prepared key until recovery or manual release by the sponsor. Save the original backup to reclaim rent.";
+          if (funds >= (existing ? 30000000 : 210000000))
+            action = "Lock " + sol(v.deposit) + " with sponsor";
+          else
+            note = "Fund the recovery wallet to 0.21 devnet SOL and refresh.";
+        } else {
+          action = "Lock " + sol(v.deposit);
+          note =
+            "Lock " +
+            sol(v.deposit) +
+            " and 100 test units before cutoff. Up to 8 approvals. Temporary proof and verifier rent returns on success.";
+        }
       }
     } else if (slot <= r.cutoff)
       note =
@@ -496,13 +598,17 @@ async function refresh() {
       note =
         "Disconnect and switch to the new funded wallet. Reopen this backup to recover.";
     else {
-      action = "Recover to connected wallet";
+      action = warm
+        ? "Recover with prepared key"
+        : "Recover to connected wallet";
       note =
         "Send " +
         sol(v.deposit) +
         " and token authority to " +
         s.a.address +
-        ". Up to 8 approvals. This claim is final.";
+        (warm
+          ? ". Up to 7 approvals. Cache rent returns to this wallet. This claim is final."
+          : ". Up to 8 approvals. This claim is final.");
     }
   }
   summary(fields);
@@ -512,13 +618,15 @@ async function refresh() {
   if (action) {
     $("execute").textContent = action;
     if (
-      amount < 210000000 &&
+      amount < (warm ? 30000000 : 210000000) &&
       (!frame || (!own && fields.Proof === "0 / 3732 bytes"))
     ) {
       action = null;
       $("execute").hidden = true;
       status(
-        "Fund this account with at least 0.21 devnet SOL in total, then refresh.",
+        warm
+          ? "Fund this account to 0.03 devnet SOL for proof upload and fees, then refresh."
+          : "Fund this account with at least 0.21 devnet SOL in total, then refresh.",
       );
       return;
     }
@@ -583,7 +691,8 @@ async function execute() {
     action && requested === action,
     "Vault state changed. Review the new action.",
   );
-  const ref = base(v, s);
+  const other = requested.endsWith("with sponsor") ? sponsor : null;
+  const ref = base(v, other || s);
   let plan;
   if (requested.includes("vault")) {
     const options = roster(v);
@@ -612,7 +721,11 @@ async function execute() {
         recoveryPublicKey: keys.publicKey,
         signProof: (m) =>
           ml_dsa44.sign(m, keys.secretKey, { extraEntropy: false }),
-        cacheSigner: account(v.seed, "cache/" + s.a.address),
+        ...(other
+          ? { retainCache: true, cacheSigner: retained(v, other) }
+          : !lock && warm
+            ? { preparedCache: warm }
+            : { cacheSigner: account(v.seed, "cache/" + s.a.address) }),
       };
       plan = lock
         ? await sdk.createLockPlan(input)
@@ -622,7 +735,7 @@ async function execute() {
     }
   }
   guard(s);
-  await submit(plan, s, requested);
+  await submit(plan, s, requested, other);
 }
 async function policyAction(action) {
   const s = session,
@@ -661,7 +774,24 @@ async function policyAction(action) {
   await submit(plan, s, action);
   $("candidate").value = "";
 }
-async function submit(plan, s, requested) {
+async function submit(plan, s, requested, other = null) {
+  const sign = (who, tx, sponsoredLock) =>
+    checkedSign({
+      tx,
+      rpc,
+      wallet: who.w,
+      account: who.a,
+      guard: () => ensurePair(s, other),
+      report: (text) => ($("preflight").textContent = text),
+      sponsoredLock,
+    });
+  const ownerLock =
+    other &&
+    sdk.buildLock({
+      ...base(vault, other),
+      owner: s.publicKey,
+      cache: plan.retainedCache,
+    });
   const steps = plan.transactions.length;
   status("Approve transaction 1 of " + steps + ".");
   await sdk.sendPlan({
@@ -669,10 +799,20 @@ async function submit(plan, s, requested) {
     plan: {
       ...plan,
       transactions: plan.transactions.map(({ instructions }) => ({
-        instructions: withBudget(instructions, 300000, s.w.name),
+        instructions: withBudget(instructions, 300000, (other || s).w.name),
       })),
     },
-    wallet: s,
+    wallet: other
+      ? { publicKey: other.publicKey, signTransaction: (tx) => sign(other, tx) }
+      : s,
+    signers: other
+      ? [
+          {
+            publicKey: s.publicKey,
+            signTransaction: (tx) => sign(s, tx, ownerLock),
+          },
+        ]
+      : [],
     onProgress: (e) => {
       guard(s);
       if (e.status === "signed")
@@ -721,12 +861,37 @@ registry.on("register", discover);
 registry.on("unregister", discover);
 discover();
 bind("connect", connect);
+bind("chooseRelay", chooseRelay);
+bind("standardLock", async () => {
+  sponsor = null;
+  await refresh();
+});
+bind("refundCache", async () => {
+  const s = session,
+    cache = warm;
+  await refresh();
+  guard(s);
+  check(cache && warm?.equals(cache), "Cache changed. Refresh before release.");
+  const relay = s.publicKey;
+  await submit(
+    {
+      relay,
+      signers: [],
+      transactions: [{ instructions: [sdk.buildRelease({ cache, relay })] }],
+    },
+    s,
+    "Release cache rent",
+  );
+});
 bind("testPreview", async () => {
   const s = session;
   const lamports = await balance();
   guard(s);
   if (lamports < 5001) {
-    status("Fund the connected devnet account for simulation. The signing check does not submit a transaction.", true);
+    status(
+      "Fund the connected devnet account for simulation. The signing check does not submit a transaction.",
+      true,
+    );
     return;
   }
   status("Review the devnet memo. Cancel if the wallet shows a warning.");
@@ -735,7 +900,8 @@ bind("testPreview", async () => {
   } catch (error) {
     if (session === s && !$("jupiterNote").hidden) {
       s.previewFailed = true;
-      $("preflight").textContent = "Jupiter signature unverified. No transaction was sent. Cancel any wallet warning.";
+      $("preflight").textContent =
+        "Jupiter signature unverified. No transaction was sent. Cancel any wallet warning.";
     }
     if (session === s)
       status(

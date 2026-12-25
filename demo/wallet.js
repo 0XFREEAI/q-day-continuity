@@ -29,17 +29,43 @@ export function eligible(account) {
 
 // Simulate exactly the wire bytes supplied to Wallet Standard. The wallet
 // signature is still pending, so verify signatures separately before submission.
-export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
+export async function checkedSign({
+  tx,
+  rpc,
+  wallet,
+  account,
+  guard,
+  report,
+  sponsoredLock,
+}) {
   guard();
   if (
     !eligible(account) ||
     incompatibility(wallet) ||
-    tx.feePayer?.toBase58() !== account.address
+    tx.feePayer?.toBase58() !==
+      (sponsoredLock?.keys[5].pubkey.toBase58() ?? account.address)
   )
     throw Error("Wallet, network or fee payer changed. Reconnect on devnet.");
   const raw = tx.serialize({ requireAllSignatures: false });
   const original = Transaction.from(raw);
-  if (
+  if (sponsoredLock) {
+    const budget = original.instructions.slice(0, -1);
+    const expected = new Transaction({
+      feePayer: original.feePayer,
+      recentBlockhash: original.recentBlockhash,
+    }).add(...budget, sponsoredLock);
+    if (
+      !budget.every(
+        (ix) =>
+          ix.programId.equals(ComputeBudgetProgram.programId) &&
+          !ix.keys.length,
+      ) ||
+      original.signatures.length !== 2 ||
+      original.signatures[1].publicKey.toBase58() !== account.address ||
+      !expected.serializeMessage().equals(original.serializeMessage())
+    )
+      throw Error("Unexpected sponsored lock. Submission stopped.");
+  } else if (
     original.signatures.some(
       ({ publicKey, signature }) =>
         !signature && publicKey.toBase58() !== account.address,
@@ -103,7 +129,13 @@ export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
     )
       result.addSignature(publicKey, signature);
   }
-  if (!result.verifySignatures())
+  if (
+    sponsoredLock
+      ? !result.signatures[1].signature ||
+        result.signatures[0].signature ||
+        !result.verifySignatures(false)
+      : !result.verifySignatures()
+  )
     throw Error("Incomplete or invalid wallet signature. Submission stopped.");
   return result;
 }

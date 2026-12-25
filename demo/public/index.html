@@ -356,6 +356,21 @@
                   key.</small
                 >
               </div>
+              <div id="sponsorship" hidden>
+                <strong>Reuse the prepared ML-DSA-44 key</strong>
+                <p>
+                  Optional · Connect the future recovery wallet now. It funds
+                  refundable cache rent and signs up to 8 transactions. The
+                  owner co-signs the lock. Recovery with this wallet skips one
+                  preparation transaction and still verifies the full signature.
+                </p>
+                <select id="relayWallet" aria-label="Recovery wallet"></select>
+                <button id="chooseRelay">Connect recovery wallet</button>
+                <button id="standardLock" hidden>Use standard lock</button>
+              </div>
+              <button id="refundCache" hidden>
+                Release cache rent without recovering
+              </button>
               <p id="intent"></p>
               <button id="execute" class="cta"></button>
               <button id="refreshVault">Refresh state</button>

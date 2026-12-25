@@ -6,9 +6,9 @@ The live panel submits transactions. Replay, proof sandbox and guardian simulati
 
 ## Before you start
 
-Use a browser wallet that advertises Wallet Standard `solana:signTransaction` on `solana:devnet`, preserves partial signatures and accepts legacy transactions. Select devnet in the extension. Connect one account at a time. The app uses the first eligible account returned and displays its full address.
+Use a browser wallet that advertises Wallet Standard `solana:signTransaction` on `solana:devnet`, preserves partial signatures and accepts legacy transactions. Select devnet in the extension. The standard flow connects one account at a time. The app uses the first eligible account returned and displays its full address.
 
-Fund two different accounts with at least 0.21 devnet SOL each using the [faucet](https://faucet.solana.com/). This is a conservative starting balance for proof storage, verifier rent, fees and deposit. The app returns temporary rent on successful lock and recovery. Mint, token and frame accounts remain allocated.
+Fund two different accounts with at least 0.21 devnet SOL each using the [faucet](https://faucet.solana.com/). This is a conservative starting balance for proof storage, verifier rent, fees and deposit. The standard flow returns temporary rent on successful lock and recovery. Mint, token and frame accounts remain allocated.
 
 ## Walkthrough
 
@@ -17,6 +17,21 @@ Fund two different accounts with at least 0.21 devnet SOL each using the [faucet
 3. **Lock promptly.** The cutoff is the sampled registration slot plus 600. Lock must land strictly before it. Allow up to eight approvals for proof storage, five chunks, verifier preparation and lock. The deposit moves only in the last transaction. Check the frame and transaction history.
 4. Disconnect. Select the funded recipient in the wallet, reconnect, enter the password and open the same backup. After the cutoff, use **Refresh state**. Check the displayed recipient carefully. Approve **Recover to connected wallet** and up to eight transactions. A successful claim is final.
 5. Inspect the recipient and recovery slot. The app compares the SHA-256 hash of the token authority with the destination commitment in the frame. The UI reports confirmed transactions. Use Explorer for finality.
+
+## Optional prepared key reuse
+
+After registration, select a second Wallet Standard provider under **Reuse the prepared ML-DSA-44 key**. Choose **Connect recovery wallet** and verify the sponsor address, cache address and rent. **Use standard lock** cancels the selection before signing.
+
+- The sponsor pays for proof storage, cache rent and transaction fees. The owner still supplies the deposit and co-signs the final lock. Expect eight sponsor approvals and one owner approval for a fresh lock.
+- Disconnect the owner. Connect the sponsor as the active wallet and reopen the same encrypted backup. After cutoff, **Recover with prepared key** takes seven transactions from a fresh upload. The app requires 0.03 devnet SOL available for that upload and fees. Check the displayed recipient before approving.
+- The SDK validates the program account, key fingerprint and relay again before signing. Only key preparation is skipped. The claim still requires a fresh ML-DSA-44 proof. The final transaction returns cache rent to the sponsor.
+- Sponsoring does not reserve the payout. Another recipient can use the standard flow with the active backup. If you switch recipients, rotate keys or abandon the lock, reconnect the original sponsor with the original backup and choose **Release cache rent without recovering**. This closes the cache and leaves the vault untouched. A later recovery will require preparation again.
+
+### Browser proof on devnet
+
+Two disposable Wallet Standard signers completed this run in Chrome. The [preparation](https://explorer.solana.com/tx/7zwGFBWtHxC3kF8qgRVkZi4owY81Jzhhd1NMLSKHteqNSd2bh1pNhwAxRDaB9uP6tYyg3DpUyTPxwqDcdinnQu8?cluster=devnet) consumed 1,083,813 CU once. The [lock](https://explorer.solana.com/tx/5144D8cA6ZTNH296CUuvavQytiCyWmkCh4UJGEwktCtJFVsSaHe1M3yBSzcZFf2K6xNAeAMJ3NUvUYuKLSFZ1bH?cluster=devnet) retained the cache at slot 536,934,604. The [claim and release](https://explorer.solana.com/tx/YJffr3TxSpq7WdtGwsSgx3vXE4TJ6JM9ypSdwyJQa8zPgomJTwoqQUtfMpXQutaKZpoZPjQ4UwkaUSe3Vtgkmph?cluster=devnet) closed that same cache at slot 536,935,184, refunding 0.0534158 SOL in cache rent. Only the recipient signed the seven recovery transactions. Together they consumed 310,406 CU and cost 35,007 lamports. Fees vary by wallet and priority settings.
+
+[Verify the 0.001 SOL payout and continuity of 100 raw SPL units](https://0xfreeai.github.io/q-day-continuity/#certificate?lock=5144D8cA6ZTNH296CUuvavQytiCyWmkCh4UJGEwktCtJFVsSaHe1M3yBSzcZFf2K6xNAeAMJ3NUvUYuKLSFZ1bH&claim=YJffr3TxSpq7WdtGwsSgx3vXE4TJ6JM9ypSdwyJQa8zPgomJTwoqQUtfMpXQutaKZpoZPjQ4UwkaUSe3Vtgkmph)
 
 ## Guardian enrollment and key rotation
 

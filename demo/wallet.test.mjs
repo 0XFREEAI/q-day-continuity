@@ -1,3 +1,4 @@
+import { buildLock, TOKEN_PROGRAM_ID } from "@qdayguy/q-day-continuity/client";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -80,7 +81,7 @@ function fixture() {
       },
       report() {},
     });
-  return { sign, state, signer, wallet, tx };
+  return { sign, state, signer, wallet, tx, owner, account, rpc };
 }
 
 test("version and network capability checks", async () => {
@@ -173,13 +174,53 @@ test("Solflare devnet budget is explicit before signing and preserves limits", (
   assert.equal(budget[0].data.readBigUInt64LE(1), 100000n);
   assert.equal(budget[1], limit);
   assert.deepEqual(withBudget(budget, 300000, "Solflare"), budget);
-  assert.equal(withBudget([], 300000, "Phantom")[0].data.readBigUInt64LE(1), 1n);
+  assert.equal(
+    withBudget([], 300000, "Phantom")[0].data.readBigUInt64LE(1),
+    1n,
+  );
 });
 
 test("rejects even a wallet-added priority fee and reports its value", async () => {
   const { state, sign } = fixture();
-  state.modify = (tx) => tx.add(
-    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 100001 }),
-  );
+  state.modify = (tx) =>
+    tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 100001 }));
   await assert.rejects(sign, /Submission stopped.*100001 micro-lamports/);
+});
+
+test("owner signs only the expected sponsored lock, with the relay still unsigned", async () => {
+  const { owner, wallet, rpc, account, state } = fixture();
+  const key = () => Keypair.generate().publicKey;
+  const relay = Keypair.generate();
+  const sponsoredLock = buildLock({
+    owner: owner.publicKey,
+    relay: relay.publicKey,
+    frame: key(),
+    token: key(),
+    tokenProgram: TOKEN_PROGRAM_ID,
+    cache: key(),
+  });
+  const tx = new Transaction({
+    feePayer: relay.publicKey,
+    recentBlockhash: String(key()),
+  }).add(...withBudget([sponsoredLock]));
+  const input = { wallet, rpc, account, guard() {}, report() {}, tx };
+  await assert.rejects(checkedSign(input), /fee payer/);
+  const sign = () => checkedSign({ ...input, sponsoredLock });
+  const signed = await sign();
+  assert.equal(signed.signature, null);
+  signed.partialSign(relay);
+  assert.ok(signed.verifySignatures());
+  state.modify = (t) => {
+    t.signatures[1].signature = null;
+  };
+  await assert.rejects(sign(), /invalid wallet signature/);
+  tx.add(
+    SystemProgram.transfer({
+      fromPubkey: owner.publicKey,
+      toPubkey: relay.publicKey,
+      lamports: 1,
+    }),
+  );
+  await assert.rejects(sign(), /Unexpected sponsored lock/);
+  assert.equal(state.requests, 2);
 });

@@ -912,6 +912,26 @@ dd {
   flex-wrap: wrap;
   margin: 16px 0;
 }
+#sponsorship {
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid #48e5ba45;
+  background: #48e5ba08;
+}
+#sponsorship strong {
+  color: var(--mint);
+}
+#sponsorship select {
+  margin: 0 0 8px;
+}
+#sponsorship button,
+#refundCache {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+}
 #intent {
   width: 100%;
 }

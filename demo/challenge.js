@@ -158,8 +158,9 @@ async function discover(frame, slot, signal) {
     await rpc.getSignaturesForAddress(frame, { limit: 64 }, "finalized")
   ).filter((r) => !r.err);
   const candidates = list.filter((r) => r.slot < slot);
-  // Standard recovery has seven staging transactions before the claim.
-  if (candidates.length >= 8) candidates.unshift(...candidates.splice(7, 1));
+  // Try seven staging transactions (standard) or six (prepared key) first.
+  if (candidates.length >= 7)
+    candidates.unshift(...candidates.splice(6, 2).reverse());
   for (const entry of candidates.slice(0, 16)) {
     signal.throwIfAborted();
     const tx = await rpc.getParsedTransaction(entry.signature, {
