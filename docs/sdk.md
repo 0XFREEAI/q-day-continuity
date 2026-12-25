@@ -1,4 +1,4 @@
-# Q-Day SDK · 0.3.0-rc.4
+# Q-Day SDK · 0.3.0-rc.5
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
@@ -17,10 +17,12 @@ Earlier releases pulled in Jayson 4 through Web3.js. If you added overrides only
 Run `npm pack` in the repository root and install the resulting tarball in your consumer project.
 
 ```sh
-npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.4.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.5.tgz
 ```
 
 ## Verify a real recovery
+
+For a known signature, `connection.confirmTransaction(signature, "finalized")` checks archived status first. Check `result.value.err` before treating the transaction as successful. An RPC that has pruned the transaction may still time out. For new submissions, keep the original blockhash and last valid block height so expiry checks apply.
 
 ```js
 import * as web3 from "@qdayguy/q-day-continuity/web3";

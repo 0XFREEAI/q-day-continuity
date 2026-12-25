@@ -19,4 +19,4 @@
 
 The claim released 1,000,000 lamports from the vault. It also refunded 9,970,400 and 53,415,800 lamports for temporary accounts. After the 55,000 lamport claim fee, the destination gained 64,331,200 lamports in that transaction. Across all eight transactions the net gain was 590,000 lamports. The same SPL account held 100 units before and after the claim.
 
-Use SDK 0.3.0-rc.4 or the public recovery lab for this self-funded claim. The npm 0.3.0-rc.1 verifier assumes a separate fee payer and will reject this receipt.
+Use SDK 0.3.0-rc.5 or the public recovery lab for this self-funded claim. The npm 0.3.0-rc.1 verifier assumes a separate fee payer and will reject this receipt.

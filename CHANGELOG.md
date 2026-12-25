@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-rc.5
+
+- Check RPC history before subscribing to a signature that may already be finalized. Preserve execution errors and use live confirmation for pending transactions or unavailable history.
+- Keep blockheight and durable nonce validity checks unchanged.
+
 ## 0.3.0-rc.4
 
 - Upgrade rpc-websockets to 10.2.3 and adapt Solana subscription notifications in Node and browser builds.

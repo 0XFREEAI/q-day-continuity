@@ -1,4 +1,5 @@
 import notifications from './notifications.cjs';
+import finalizedHistory from './history.cjs';
 import { Buffer } from 'buffer';
 import { ed25519 } from '@noble/curves/ed25519';
 import BN from 'bn.js';
@@ -5746,6 +5747,8 @@ class Connection {
     }
     assert(decodedSignature.length === 64, 'signature has invalid length');
     if (typeof strategy === 'string') {
+      const archived = await finalizedHistory(this, rawSignature);
+      if (archived) return archived;
       return await this.confirmTransactionUsingLegacyTimeoutStrategy({
         commitment: commitment || this.commitment,
         signature: rawSignature

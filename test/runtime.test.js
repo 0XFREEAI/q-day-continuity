@@ -29,6 +29,10 @@ test("Web3.js distribution files match the reviewed upstream build", () => {
     let source = read(name).toString();
     if (name === "browser.js" || name === "index.cjs") {
       const arg = name === "browser.js" ? "notifications" : "require('./notifications.cjs')";
+      const lookup = name === "browser.js" ? "finalizedHistory" : "require('./history.cjs')";
+      const patch = "      const archived = await " + lookup + "(this, rawSignature);\n      if (archived) return archived;\n";
+      assert.ok(source.includes(patch));
+      source = source.replace(patch, "").replace("import finalizedHistory from './history.cjs';\n", "");
       const call = "super(webSocketFactory, address, options, generate_request_id";
       assert.ok(source.includes(call + ", " + arg + ");"));
       source = source.replace(call + ", " + arg + ");", call + ");")

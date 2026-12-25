@@ -227,5 +227,11 @@ for (let attempt = 0; ; attempt++) {
   }
 }
 assert.equal(receipt.rawAmount, "100");
+assert.equal(receipt.lamports, 1000000);
+assert.equal(receipt.original, String(owner));
 assert.equal(receipt.destination, String(destination));
+for (const id of [lock, claim]) {
+  const result = await connection.confirmTransaction(id, "finalized");
+  assert.equal(result.value.err, null);
+}
 console.log(JSON.stringify(receipt));

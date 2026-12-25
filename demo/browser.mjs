@@ -1,4 +1,5 @@
 import { walletCheck } from "./wallet-check.mjs";
+import { cases } from "./cases.js";
 import { build } from "esbuild";
 import { checkSubscriptions, subscribe } from "../tools/subscription-check.mjs";
 import { chromium } from "playwright-core";
@@ -34,7 +35,7 @@ try {
   try {
     const bundle = await build({
       stdin: {
-        contents: 'import {Connection} from "@qdayguy/q-day-continuity/web3"; window.checkSlot = url => (' + subscribe.toString() + ')(Connection, url);',
+        contents: 'import {Connection} from "@qdayguy/q-day-continuity/web3"; window.Rpc = Connection; window.checkSlot = url => (' + subscribe.toString() + ')(Connection, url);',
         resolveDir: process.cwd(),
       },
       inject: ["shim.js"], bundle: true, platform: "browser", write: false,
@@ -42,6 +43,20 @@ try {
     await transport.goto("http://127.0.0.1:" + server.address().port + "/transport-test.html");
     await transport.addScriptTag({ content: bundle.outputFiles[0].text });
     await checkSubscriptions(url => transport.evaluate(u => window.checkSlot(u), url));
+    const signature = cases.find(item => item.id === "phantom-solflare").claim;
+    const checkHistory = async live => transport.evaluate(async ({signature, live}) => {
+      const rpc = new window.Rpc("https://api.devnet.solana.com", "finalized");
+      if (!live) {
+        rpc.getSignatureStatus = async (id, options) => {
+          if (id !== signature || !options?.searchTransactionHistory) throw Error("Missing history lookup");
+          return { context: {slot: 300}, value: {slot: 250, confirmationStatus: "finalized", err: null} };
+        };
+      }
+      rpc.onSignature = () => { throw Error("Unexpected subscription for a finalized receipt"); };
+      return rpc.confirmTransaction(signature, "finalized");
+    }, {signature, live});
+    assert.equal((await checkHistory(false)).context.slot, 300);
+    if (process.env.LIVE) assert.equal((await checkHistory(true)).value.err, null);
     console.log("Browser WebSocket subscription verified");
   } finally {
     await transport.close();

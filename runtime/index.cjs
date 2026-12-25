@@ -6520,6 +6520,8 @@ class Connection {
     }
     assert(decodedSignature.length === 64, 'signature has invalid length');
     if (typeof strategy === 'string') {
+      const archived = await require('./history.cjs')(this, rawSignature);
+      if (archived) return archived;
       return await this.confirmTransactionUsingLegacyTimeoutStrategy({
         commitment: commitment || this.commitment,
         signature: rawSignature

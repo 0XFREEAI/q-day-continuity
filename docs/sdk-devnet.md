@@ -1,4 +1,4 @@
-# Vault verification for SDK 0.3.0-rc.4
+# Vault verification for SDK 0.3.0-rc.5
 
 Both tests ran on Solana devnet using disposable wallets, ML-DSA proofs and classic SPL tokens.
 Each interrupted a proof upload, resumed it and locked 1,000,000 lamports and 100 raw token units.
