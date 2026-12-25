@@ -7,7 +7,7 @@ import {
   vaultPayload,
   DEVNET_GENESIS,
   DEVNET_PROGRAM,
-} from "@qdayguy/q-day-continuity/devnet";
+} from "../src/devnet.js";
 import { cases } from "./cases.js";
 
 const web3 = { PublicKey, Transaction };
@@ -140,7 +140,9 @@ function display(r, live) {
   show("title", live ? "Recovery verified" : "Record checked");
   show(
     "description",
-    "The new wallet signed the recovery. The original wallet was absent from the claim.",
+    current?.id === "phantom-solflare"
+      ? "Solflare recovered 0.001 SOL and control of 100 SPL units without Phantom signing the claim. Wallet names come from the browser test. Signatures identify addresses."
+      : "The new wallet signed the recovery. The original wallet was absent from the claim.",
   );
   checks(chain, 4);
   $("rows").replaceChildren();
@@ -209,7 +211,7 @@ async function replay() {
     "Check ownership and balances across a lock and recovery transaction.",
   );
   current = cases.find((c) => c.id === $("asset").value);
-  snippet(current || { ...cases[0], name: "Sample Token-2022" });
+  snippet(current || { ...cases.find((c) => c.id === "token"), name: "Sample Token-2022" });
   if (!current) {
     show("source", "Custom · Devnet");
     show(
@@ -399,12 +401,16 @@ for (const id of ["lock", "claim"])
   };
 
 function snippet(item) {
+  const local = item.id === "phantom-solflare" || current?.id === "phantom-solflare";
+  show("install", local
+    ? "git clone https://github.com/0XFREEAI/q-day-continuity.git\ncd q-day-continuity\nnpm ci --ignore-scripts"
+    : "npm install @qdayguy/q-day-continuity@0.3.0-rc.1 @solana/web3.js@1.98.4");
   show("snippetName", item.name + " / verify.mjs");
   show(
     "snippet",
     `import * as web3 from "@solana/web3.js";
 import { verifyDevnetRecovery }
-  from "@qdayguy/q-day-continuity/devnet";
+  from "${local ? "./src/devnet.js" : "@qdayguy/q-day-continuity/devnet"}";
 
 const receipt = await verifyDevnetRecovery(web3, {
   lock: "${item.lock}",

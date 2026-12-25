@@ -8,7 +8,7 @@ for (const item of cases) {
   console.log(item.name,receipt.claimSlot,receipt.lamports,receipt.rawAmount);
   for (const entry of [pair.lock,pair.claim]) {
     for (const name of Object.keys(entry.meta)) {
-      if (!["err","preBalances","postBalances","preTokenBalances","postTokenBalances"].includes(name))
+      if (!["err","fee","preBalances","postBalances","preTokenBalances","postTokenBalances"].includes(name))
         delete entry.meta[name];
     }
   }

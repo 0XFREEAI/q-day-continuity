@@ -1,5 +1,11 @@
 export const cases = [
   {
+    id: "phantom-solflare",
+    name: "Phantom → Solflare",
+    lock: "4nBu78oNLWKNYyURtHNf72jWhZNLF3AzqGo1szmDZdRP4M1VV7UXCFrDEoXNjHCrxi22CnaTkZ7wo4xsX7vszAKB",
+    claim: "3UDRbXGjnYBe1b7Y2i8wJzUrBD52LLCx4z5cNXfymozD3QbVCpLdPtzah5iYABtPPaf1CKJovT1NFJezwHiBHXY4",
+  },
+  {
     id: "token",
     name: "Token-2022",
     lock: "b9CYojfZvRnBWNArXsynLzYxdQX6p4MkwsUx8GPKVt3rauV9kqt4GywJpv3s8ucAMTg6gbAEEamVVxrXYnisChf",

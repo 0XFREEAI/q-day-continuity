@@ -126,6 +126,7 @@ function discover() {
 function walletNotice() {
   $("phantomNote").hidden = session?.w.name !== "Phantom";
   $("jupiterNote").hidden = !/^jupiter( wallet)?$/i.test(session?.w.name || "");
+  $("signingCheck").open = !$("jupiterNote").hidden;
   $("preflight").textContent = session
     ? session.w.name +
       " advertises devnet support. Check the wallet network and cancel any flagged request."

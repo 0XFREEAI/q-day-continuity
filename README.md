@@ -30,6 +30,16 @@ Use two disposable, funded Wallet Standard accounts. Save and reopen an encrypte
 
 ## Follow a real recovery
 
+### Phantom → Solflare · finalized on Solana devnet
+
+Phantom locked **0.001 SOL** and handed control of a [100-unit SPL token account](https://explorer.solana.com/address/4Ute5FqEWcx2pmLHY13iZ1RwJ6syWtj9H4KcvEhxEkBG?cluster=devnet) to the vault. After the cutoff, Solflare recovered the deposit and took control of that same account. The original address signed **zero of eight** recovery transactions. A temporary verifier account co-signed preparation. Only the destination signed the final claim.
+
+[Replay the signed lock and claim](https://0xfreeai.github.io/q-day-continuity/#lab) · [Inspect the lock](https://explorer.solana.com/tx/4nBu78oNLWKNYyURtHNf72jWhZNLF3AzqGo1szmDZdRP4M1VV7UXCFrDEoXNjHCrxi22CnaTkZ7wo4xsX7vszAKB?cluster=devnet) · [Inspect the claim](https://explorer.solana.com/tx/3UDRbXGjnYBe1b7Y2i8wJzUrBD52LLCx4z5cNXfymozD3QbVCpLdPtzah5iYABtPPaf1CKJovT1NFJezwHiBHXY4?cluster=devnet)
+
+[Review all eight signatures and fees](docs/phantom-solflare.md). The lab checks the lock and claim against RPC metadata using the repository verifier. The npm release candidate does not yet support this fee and refund pattern. Wallet names describe the browser test. On-chain signatures identify public keys.
+
+### Guardian recovery
+
 At slot **536,586,623**, the owner locked 0.001 devnet SOL and a token account holding 100 raw units. The test exercised a veto, a key rotation and a delayed guardian replacement. At slot **536,587,405**, the new wallet received the SOL and became the authority on the same token account. The balance stayed at 100 raw units.
 
 [Inspect the signed transactions](docs/sdk-devnet.md) or [open the lab](https://0xfreeai.github.io/q-day-continuity/#lab) to check saved records and try changing the destination of a locally signed proof. Neither requires a wallet connection.
@@ -38,6 +48,7 @@ At slot **536,586,623**, the owner locked 0.001 devnet SOL and a token account h
 
 | Devnet run | Lock slot | Cutoff | Claim slot |
 | --- | ---: | ---: | ---: |
+| Phantom → Solflare | [536863539](https://explorer.solana.com/tx/4nBu78oNLWKNYyURtHNf72jWhZNLF3AzqGo1szmDZdRP4M1VV7UXCFrDEoXNjHCrxi22CnaTkZ7wo4xsX7vszAKB?cluster=devnet) | 536863845 | [536868411](https://explorer.solana.com/tx/3UDRbXGjnYBe1b7Y2i8wJzUrBD52LLCx4z5cNXfymozD3QbVCpLdPtzah5iYABtPPaf1CKJovT1NFJezwHiBHXY4?cluster=devnet) |
 | Delayed recovery | [536586623](https://explorer.solana.com/tx/3MkfHeajcR4roZrhy5S8BE7u59YSzzJpcmDQaMLjo8ox7DxVE32wATPUmrdUdJDbssaAUPjH1BzHjFC8UeAweoXu?cluster=devnet) | 536586924 | [536587405](https://explorer.solana.com/tx/52HUoNEa2yj6fyz3QeicxgCn2QjLQ74thWvxNF9FrXQDPAdN7oUiUfWtmZyS4geKRqkuoAvf82XvJUtS83nYupQ8?cluster=devnet) |
 | Guardian early exit | [536586969](https://explorer.solana.com/tx/5yGXKRVmiq8WGpqPPrgVAPNJypJzQqREKRoJpKrR6DMvUybCVNA37abYh8TMyKsQH44LpxNA7owMULHRj5DUJmmF?cluster=devnet) | 536588607 | [536587344](https://explorer.solana.com/tx/5xr28rqPVc1nJUYtigpqrYy99DpEfiDTTFRAPB5FHjcStPwYEb5HPUtk8EMtoJHC5Cr5XpRsQbjAHJRB5UYURZ9e?cluster=devnet) |
 

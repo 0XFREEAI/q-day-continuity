@@ -48,6 +48,7 @@ try {
   await wait("Record checked");
   await page.screenshot({ path: "node_modules/desktop.png", fullPage: true });
   for (const [id, slot] of [
+    ["phantom-solflare", "536,868,411"],
     ["delayed", "536,587,405"],
     ["exit", "536,587,344"],
     ["orca", "536,331,922"],

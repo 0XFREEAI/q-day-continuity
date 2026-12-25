@@ -6,9 +6,10 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   verifyDevnetPair,
   vaultPayload,
-} from "@qdayguy/q-day-continuity/devnet";
+} from "../src/devnet.js";
 import { prepareVaultProof } from "../src/index.js";
 import { cases } from "./cases.js";
+let rejected = 0;
 for (const item of cases) {
   const pair = JSON.parse(
     await readFile("public/records/" + item.id + ".json"),
@@ -20,6 +21,12 @@ for (const item of cases) {
     !["orca", "raydium"].includes(item.id) ? "100" : "1",
   );
   for (const change of [
+    ...(item.id === "phantom-solflare" ? [
+      (p) => p.claim.meta.fee++,
+      (p) => p.claim.meta.preBalances[2]++,
+      (p) => p.claim.meta.postBalances[3]++,
+      (p) => p.claim.meta.postBalances[0]++,
+    ] : []),
     (p) => (p.genesis = "wrong"),
     (p) => (p.claim.slot = p.lock.slot),
     (p) => (p.claim.meta.err = {}),
@@ -36,6 +43,7 @@ for (const item of cases) {
     const altered = structuredClone(pair);
     change(altered);
     assert.throws(() => verifyDevnetPair(web3, item, altered));
+    rejected++;
   }
 }
 const hash = (b) => createHash("sha256").update(b).digest();
@@ -58,6 +66,6 @@ assert.deepEqual(
 );
 console.log(
   "Verified all records, rejected " +
-    cases.length * 8 +
+    rejected +
     " altered cases and checked browser to Node interoperability",
 );

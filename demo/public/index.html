@@ -113,8 +113,8 @@
             <p id="preflight" role="status"></p>
             <div id="prepare">
               <p id="phantomNote" hidden>In Phantom, go to Settings → Developer Settings. Turn on Testnet Mode and select Solana Devnet. This changes balances and app connections in Phantom.</p>
-              <p id="jupiterNote" hidden>Jupiter flagged both a test mint and a memo on devnet. Cancel any warning. Disconnect and choose another devnet wallet if the preview fails.</p>
-              <details>
+              <p id="jupiterNote" hidden>Jupiter can report a connected account while locked. Unlock the extension and check its network before testing the memo below. If the wallet cannot simulate on Solana Devnet or flags the request, cancel. A successful RPC check alone cannot verify the wallet preview.</p>
+              <details id="signingCheck">
                 <summary>Check wallet signing</summary>
                 <p>Sign a memo without sending it. No transfer, mint or vault changes. Q-Day checks the signature locally and discards it.</p>
                 <button id="testPreview">Test devnet signing</button>
@@ -226,6 +226,7 @@
               Replay a signed claim or test a proof locally with a disposable
               key.
             </p>
+              <a id="signerRecord" class="eyebrow" href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/phantom-solflare.md" target="_blank" rel="noopener noreferrer">Phantom → Solflare · 8 transactions ↗</a>
           </div>
           <div class="toggle">
             <button id="replay" aria-pressed="true">On-chain replay</button
