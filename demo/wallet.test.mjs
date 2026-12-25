@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
-import { checkPreview, checkedSign, chain, incompatibility } from "./wallet.js";
+import {
+  ComputeBudgetProgram,
+  Keypair,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
+import {
+  withBudget,
+  checkPreview,
+  checkedSign,
+  chain,
+  incompatibility,
+} from "./wallet.js";
 
 function fixture() {
   const owner = Keypair.generate(),
@@ -131,15 +142,27 @@ test("memo check uses one signer and no transfers or broadcasts", async () => {
   const session = {
     publicKey: signer.publicKey,
     async signTransaction(tx) {
-      assert.equal(tx.instructions.length, 1);
+      assert.equal(tx.instructions.length, 3);
+      assert.equal(tx.instructions[0].data.readBigUInt64LE(1), 1n);
+      assert.equal(tx.instructions[1].data.readUInt32LE(1), 30000);
+      for (const ix of tx.instructions.slice(0, 2))
+        assert.ok(ix.programId.equals(ComputeBudgetProgram.programId));
       assert.equal(
-        String(tx.instructions[0].programId),
+        String(tx.instructions[2].programId),
         "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
       );
-      assert.equal(tx.instructions[0].keys.length, 0);
+      assert.equal(tx.instructions[2].keys.length, 0);
       tx.partialSign(signer);
       return tx;
     },
   };
   assert.equal(await checkPreview(rpc, session), undefined);
+});
+
+test("fee policy is idempotent and preserves verifier compute limits", () => {
+  const limit = ComputeBudgetProgram.setComputeUnitLimit({ units: 1350000 });
+  const budget = withBudget([limit]);
+  assert.equal(budget.length, 2);
+  assert.equal(budget[1], limit);
+  assert.deepEqual(withBudget(budget), budget);
 });

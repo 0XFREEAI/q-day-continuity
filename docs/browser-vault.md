@@ -35,6 +35,8 @@ Every policy action uses the connected wallet as the devnet fee payer and stages
 
 The selector lists Solana Wallet Standard providers and disables incompatible options with a reason. The session needs a devnet account that can sign legacy transactions. Registration alone cannot establish which cluster the wallet uses to estimate balance changes.
 
+For Phantom, enable [Testnet Mode](https://help.phantom.com/articles/5997313271699) and select **Solana Devnet** before connecting. This setting also affects other apps in the extension. A connected account can advertise devnet while the wallet preview still uses another network. The demo specifies compute limits and a priority price of one micro-lamport per compute unit before collecting signatures, preserving the SDK verifier limits. Any subsequent message change still stops submission.
+
 Use **Check wallet signing** after connecting a funded disposable account to isolate preview problems before opening a backup. This requests a single legacy devnet transaction with one Memo instruction. The app verifies the signature locally and never sends the signed memo to RPC. A memo test does not certify the mint, lock or recovery instructions. If the wallet rejects the preview, cancel and check which network the extension uses. If it offers no devnet option, choose a different wallet. Never import your seed into the demo.
 
 Before each prompt the app simulates the same serialized transaction on the devnet RPC, keeping the original blockhash. The wallet has yet to sign, so the simulation omits signature verification. The app verifies the returned message and signatures before submitting. It can restore a missing local signature only for an unchanged message. A successful simulation does not guarantee execution.

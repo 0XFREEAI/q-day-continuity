@@ -1,4 +1,5 @@
 import {
+  ComputeBudgetProgram,
   PublicKey,
   Transaction,
   TransactionInstruction,
@@ -93,6 +94,25 @@ export async function checkedSign({ tx, rpc, wallet, account, guard, report }) {
   return result;
 }
 
+// Build the fee policy before simulation and before any local co-signers.
+// Preserve the SDK's larger verifier limits. One micro-lamport per CU
+// costs at most two additional lamports at the Solana transaction limit.
+export function withBudget(instructions, units = 300000) {
+  const has = (tag) =>
+    instructions.some(
+      (ix) =>
+        ix.programId.equals(ComputeBudgetProgram.programId) &&
+        ix.data[0] === tag,
+    );
+  return [
+    ...(has(3)
+      ? []
+      : [ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1 })]),
+    ...(has(2) ? [] : [ComputeBudgetProgram.setComputeUnitLimit({ units })]),
+    ...instructions,
+  ];
+}
+
 export async function checkPreview(rpc, session) {
   const { blockhash, lastValidBlockHeight } =
     await rpc.getLatestBlockhash("confirmed");
@@ -105,7 +125,7 @@ export async function checkPreview(rpc, session) {
     feePayer: session.publicKey,
     blockhash,
     lastValidBlockHeight,
-  }).add(memo);
+  }).add(...withBudget([memo], 30000));
   const signed = await session.signTransaction(tx);
   if (
     !signed.verifySignatures() ||

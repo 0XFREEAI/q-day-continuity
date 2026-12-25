@@ -9,6 +9,7 @@ import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
   checkPreview,
+  withBudget,
   checkedSign,
   eligible,
   incompatibility,
@@ -123,6 +124,7 @@ function discover() {
         );
 }
 function walletNotice() {
+  $("phantomNote").hidden = session?.w.name !== "Phantom";
   $("jupiterNote").hidden = !/^jupiter( wallet)?$/i.test(session?.w.name || "");
   $("preflight").textContent = session
     ? session.w.name +
@@ -548,6 +550,7 @@ async function setup(v, s) {
       Buffer.from([7, 100, 0, 0, 0, 0, 0, 0, 0]),
     ),
   );
+  tx.instructions = withBudget(tx.instructions);
   tx.partialSign(mint, token);
   const signed = await s.signTransaction(tx);
   const raw = signed.serialize();
@@ -654,7 +657,12 @@ async function submit(plan, s, requested) {
   status("Approve transaction 1 of " + steps + ".");
   await sdk.sendPlan({
     connection: rpc,
-    plan,
+    plan: {
+      ...plan,
+      transactions: plan.transactions.map(({ instructions }) => ({
+        instructions: withBudget(instructions),
+      })),
+    },
     wallet: s,
     onProgress: (e) => {
       guard(s);
@@ -706,8 +714,12 @@ discover();
 bind("connect", connect);
 bind("testPreview", async () => {
   const s = session;
-  await balance();
+  const lamports = await balance();
   guard(s);
+  if (lamports < 5001) {
+    status("Fund the connected devnet account for simulation. The signing check does not submit a transaction.", true);
+    return;
+  }
   status("Review the devnet memo. Cancel if the wallet shows a warning.");
   try {
     await checkPreview(rpc, s);
