@@ -24,9 +24,9 @@ Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL an
 
 ## Phantom → Solflare in 24 seconds
 
-[![Watch the devnet recovery. Prepared key reuse reduced recovery fees from 410,000 to 265,000 lamports in two wallet tests.](.github/media/phantom-solflare.png)](https://0xfreeai.github.io/q-day-continuity/recovery.mp4)
+[![Watch the devnet recovery. Prepared key reuse reduced recovery fees from 410,000 to 265,000 lamports in two wallet tests.](.github/media/phantom-solflare.png)](https://0xfreeai.github.io/q-day-continuity/#recovery-film)
 
-**[▶ Watch the video](https://0xfreeai.github.io/q-day-continuity/recovery.mp4)** · [Verify the certificate](https://0xfreeai.github.io/q-day-continuity/#certificate?lock=Jjb25V1AqjTCiqP7YzrfygYoDtdpQnZm9mp36qGmzGY41QHhs9TT7RxNS2RoxNnoGQnCpNsNCxdtAY6wae8z7x2&claim=4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n) · [View the claim on Solana Explorer](https://explorer.solana.com/tx/4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n?cluster=devnet) · [Inspect all 17 transactions](docs/phantom-solflare.md#prepared-key-reuse)
+**[▶ Watch the video](https://0xfreeai.github.io/q-day-continuity/#recovery-film)** · [Verify the certificate](https://0xfreeai.github.io/q-day-continuity/#certificate?lock=Jjb25V1AqjTCiqP7YzrfygYoDtdpQnZm9mp36qGmzGY41QHhs9TT7RxNS2RoxNnoGQnCpNsNCxdtAY6wae8z7x2&claim=4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n) · [View the claim on Solana Explorer](https://explorer.solana.com/tx/4g7Nzy7wC6P1ejk2ENMMKgWtCpRn3C6eZJb6A9erA5dbuqEESRKFKABfDxnaorx4NpfGq1m2AX29ZqSiJiNbge8n?cluster=devnet) · [Inspect all 17 transactions](docs/phantom-solflare.md#prepared-key-reuse)
 
 Phantom and Solflare co-signed the lock. After Phantom disconnected, Solflare recovered **0.001 devnet SOL** and control of the same **100 SPL units**. Solflare alone signed all seven recovery transactions.
 
