@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { PublicKey, Keypair } from "@solana/web3.js";
+import { PublicKey, Keypair } from "@qdayguy/q-day-continuity/web3";
 import {
   createRecoveryPlan,
   decodeVaultFrame,
@@ -198,7 +198,7 @@ test("recovery plan verifies devnet, frame PDA, token authority and PQ proof", a
   );
 });
 
-import { Transaction, SystemProgram } from "@solana/web3.js";
+import { Transaction, SystemProgram } from "@qdayguy/q-day-continuity/web3";
 import { sendPlan } from "../src/client.js";
 import { base58 } from "../src/devnet.js";
 

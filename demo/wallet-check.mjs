@@ -1,4 +1,4 @@
-import { Keypair } from "@solana/web3.js";
+import { Keypair } from "@qdayguy/q-day-continuity/web3";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

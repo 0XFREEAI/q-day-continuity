@@ -1,5 +1,5 @@
 import "./field.js";
-import { PublicKey, Transaction } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@qdayguy/q-day-continuity/web3";
 import { ml_dsa44 as dsa } from "@noble/post-quantum/ml-dsa.js";
 import {
   verifyDevnetPair,
@@ -404,7 +404,7 @@ function snippet(item) {
   show("snippetName", item.name + " / verify.mjs");
   show(
     "snippet",
-    `import * as web3 from "@solana/web3.js";
+    `import * as web3 from "@qdayguy/q-day-continuity/web3";
 import { verifyDevnetRecovery }
   from "@qdayguy/q-day-continuity/devnet";
 

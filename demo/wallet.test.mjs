@@ -5,7 +5,7 @@ import {
   Keypair,
   SystemProgram,
   Transaction,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 import {
   withBudget,
   checkPreview,

@@ -4,7 +4,7 @@ import type {
   Keypair,
   Transaction,
   TransactionInstruction,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 export const DEVNET_PROGRAM_ID: PublicKey;
 export const DEVNET_GENESIS_HASH: string;
 export const TOKEN_PROGRAM_ID: PublicKey;
@@ -165,7 +165,7 @@ export function readVault(
   upload: PublicKey;
   slot: bigint;
   prefix: Uint8Array | null;
-  tokenAccount: import("@solana/web3.js").AccountInfo<Buffer> | null;
+  tokenAccount: import("@qdayguy/q-day-continuity/web3").AccountInfo<Buffer> | null;
   record: ReturnType<typeof decodeVaultFrame>;
   config: ReturnType<typeof import("./index.js").decodePolicy> | null;
 }>;

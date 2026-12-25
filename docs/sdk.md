@@ -1,35 +1,29 @@
-# Q-Day SDK · 0.3.0-rc.2
+# Q-Day SDK · 0.3.0-rc.3
 
 [Open the public devnet lab](https://0xfreeai.github.io/q-day-continuity/)
 
 Use Node 26 for the complete SDK. The browser-compatible devnet entry point
-accepts a Solana web3.js 1.x adapter. The package is a release candidate
+accepts the included Web3.js adapter. The package is a release candidate
 for development, pending independent review. Use disposable test assets only.
+
+## Runtime dependencies
+
+Install the SDK alone. Import the compatible Solana classes from `@qdayguy/q-day-continuity/web3`. The SDK includes the MIT-licensed Web3.js 1.98.4 Node and browser builds and their declarations. The runtime uses Jayson 5.1.0 for JSON-RPC. Its dependencies are installed by npm and remain visible to npm audit. See [runtime provenance](../runtime/README.md).
+
+Earlier releases pulled in Jayson 4 through Web3.js. If you added overrides only for this SDK, remove them and run `npm ls jayson uuid stream-json` and `npm audit`. Other dependencies, including a separate Web3.js 1.x installation, can still bring the old versions into your application.
 
 ## Install a local build
 
-From the repository root run `npm pack`. In your consumer project install
-the resulting tarball. Web3.js is included as a dependency.
-
-npm ignores a dependency's overrides. A clean install without overrides
-reported moderate advisories through Web3.js and jayson, including
-[this stream-json advisory](https://github.com/advisories/GHSA-528h-pc64-c93x).
-For a new Node 26 test project, merge the following into the **root**
-package.json before installing. These pins cross major versions. Test
-other consumers of jayson separately. Commit your lockfile and rerun npm audit.
-
-```json
-{"overrides":{"jayson":{"uuid":"11.1.1","stream-json":"3.9.1"}}}
-```
+Run `npm pack` in the repository root and install the resulting tarball in your consumer project.
 
 ```sh
-npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.2.tgz
+npm install /path/to/qdayguy-q-day-continuity-0.3.0-rc.3.tgz
 ```
 
 ## Verify a real recovery
 
 ```js
-import * as web3 from "@solana/web3.js";
+import * as web3 from "@qdayguy/q-day-continuity/web3";
 import {verifyDevnetRecovery} from "@qdayguy/q-day-continuity/devnet";
 
 const receipt = await verifyDevnetRecovery(web3, {

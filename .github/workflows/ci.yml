@@ -19,7 +19,15 @@ jobs:
       - run: node --check tools/sdk-devnet.mjs
       - run: npm test
       - run: npm run check
-      - run: npm pack --dry-run
+      - name: Audit a standalone consumer without overrides
+        run: |
+          archive="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+          cd "$(mktemp -d)"
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts "$RUNNER_TEMP/$archive"
+          npm audit --audit-level=moderate
+          npm ls --all
+          node --input-type=module -e "import '@qdayguy/q-day-continuity'; import '@qdayguy/q-day-continuity/web3'; import '@qdayguy/q-day-continuity/devnet'; import '@qdayguy/q-day-continuity/client'"
       - run: cargo fmt --all -- --check
       - name: Verify pinned SDK source and dependency substitutions
         run: |

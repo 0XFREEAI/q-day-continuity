@@ -9,10 +9,10 @@ import {
   Transaction,
   TransactionInstruction,
   sendAndConfirmTransaction,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 import * as sdk from "@qdayguy/q-day-continuity/client";
 import { verifyDevnetRecovery } from "@qdayguy/q-day-continuity/devnet";
-import * as web3 from "@solana/web3.js";
+import * as web3 from "@qdayguy/q-day-continuity/web3";
 
 let nextRead = 0;
 const connection = new Connection("https://api.devnet.solana.com", {

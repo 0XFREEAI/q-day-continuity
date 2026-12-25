@@ -4,7 +4,7 @@ import {
   Transaction,
   TransactionInstruction,
   SystemProgram,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {

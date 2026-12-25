@@ -4,7 +4,7 @@ import {
   Transaction,
   TransactionInstruction,
   VersionedTransaction,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 
 export const chain = "solana:devnet";
 const feature = "solana:signTransaction";

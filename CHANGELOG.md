@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc.3
+
+- Replace the Jayson 4 dependency path with Jayson 5.1.0. Clean installs no longer need consumer overrides.
+- Import Solana classes from `@qdayguy/q-day-continuity/web3` to use the included Web3.js 1.98.4 runtime. See [provenance and maintenance](runtime/README.md).
+- Add isolated package installation and audit checks to CI.
+
 ## 0.3.0-rc.2
 
 - Verify self-funded devnet claims by separating vault payout, network fees and refunds for closed proof accounts.

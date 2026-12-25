@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import * as web3 from "@solana/web3.js";
+import * as web3 from "@qdayguy/q-day-continuity/web3";
 import { verifyDevnetPair } from "@qdayguy/q-day-continuity/devnet";
 import { cases } from "../demo/cases.js";
 

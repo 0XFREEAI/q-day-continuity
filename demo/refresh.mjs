@@ -1,5 +1,5 @@
 import {writeFile} from "node:fs/promises";
-import * as web3 from "@solana/web3.js";
+import * as web3 from "@qdayguy/q-day-continuity/web3";
 import {cases} from "./cases.js";
 import {fetchDevnetPair,verifyDevnetPair} from "../src/devnet.js";
 for (const item of cases) {

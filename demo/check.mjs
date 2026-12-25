@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import * as web3 from "@solana/web3.js";
+import * as web3 from "@qdayguy/q-day-continuity/web3";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { createHash, randomBytes } from "node:crypto";
 import {

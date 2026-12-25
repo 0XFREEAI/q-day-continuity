@@ -1,6 +1,6 @@
 export const DEVNET_PROGRAM: "8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn";
 export const DEVNET_GENESIS: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
-export type Web3Adapter = Pick<typeof import("@solana/web3.js"), "PublicKey" | "Transaction">;
+export type Web3Adapter = Pick<typeof import("@qdayguy/q-day-continuity/web3"), "PublicKey" | "Transaction">;
 export type SignaturePair = Readonly<{lock: string; claim: string}>;
 export type DevnetReceipt = Readonly<SignaturePair & {
   network: "devnet"; program: typeof DEVNET_PROGRAM; lockSlot: number; claimSlot: number;

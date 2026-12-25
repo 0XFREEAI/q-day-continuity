@@ -6,7 +6,7 @@ import {
   SystemProgram,
   Keypair,
   PublicKey,
-} from "@solana/web3.js";
+} from "@qdayguy/q-day-continuity/web3";
 import { decodePolicy, policyMessage, pqChunks, vaultMessage } from "./pq.js";
 export const DEVNET_PROGRAM_ID = new PublicKey(
   "8TBPZA3Fn7vyUtJHVKmPDBf4fh1vY8cXQwzNyeB4tGmn",
