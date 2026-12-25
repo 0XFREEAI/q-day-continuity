@@ -1,3 +1,4 @@
+import { progress } from "./challenge.js";
 import {
   Connection,
   PublicKey,
@@ -133,6 +134,7 @@ function walletNotice() {
     : "";
 }
 function close() {
+  progress();
   for (const id of ["g0", "g1", "g2", "candidate"]) $(id).value = "";
   $("livePolicy").hidden = $("roster").hidden = true;
   $("prepare").hidden = false;
@@ -387,6 +389,7 @@ function roles(v, r, c, slot, fields) {
   $("accept").hidden = !candidate || slot < c.ready;
 }
 async function refresh() {
+  progress();
   $("roster").hidden = $("livePolicy").hidden = true;
   action = null;
   $("execute").hidden = true;
@@ -503,6 +506,7 @@ async function refresh() {
     }
   }
   summary(fields);
+  progress(fields.State, v.frame, fields.Claim);
   $("intent").textContent = note;
   $("execute").hidden = !action;
   if (action) {

@@ -22,6 +22,14 @@ Q-Day is an Anchor vault and TypeScript SDK for recovering **pre-enrolled SOL an
 > [!IMPORTANT]
 > **Solana devnet only · SDK 0.3.0-rc.5 · Unaudited.** Use disposable keys and test assets. [Review the mainnet blockers](docs/mainnet-review.md).
 
+## Public recovery challenge
+
+[Start the challenge](https://0xfreeai.github.io/q-day-continuity/#challenge) · [Live vault dashboard](https://0xfreeai.github.io/q-day-continuity/#dashboard)
+
+Enroll with one disposable wallet and recover with another. After finalization, select **Verify recovery & get certificate**. Download a PNG or share a link that rechecks the signed lock and claim against devnet. Only public transaction signatures go into the link. They reveal both wallet addresses. A certificate documents a transaction pair and does not identify who shared it.
+
+The dashboard reads current program accounts at finalized commitment, excluding legacy snapshot frames. Counts include test runs. The SOL total sums registered minimum deposits for recovered vaults, not live balances or exact cumulative payouts. For individual payouts use the receipt verifier. If automatic discovery cannot find an older pair, use **Recovery lab → Custom signatures**.
+
 ## Create a vault in the browser
 
 [Connect a devnet wallet](https://0xfreeai.github.io/q-day-continuity/#my-vault) · [Read the walkthrough and finalized results](docs/browser-vault.md)

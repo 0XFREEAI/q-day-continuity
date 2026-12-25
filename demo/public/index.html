@@ -26,6 +26,7 @@
           Continuity</a
         >
         <nav>
+          <a href="#challenge">Challenge</a><a href="#dashboard">Dashboard</a>
           <a href="#lab">Recovery lab</a><a href="#policy">Guardians</a
           ><a href="#sdk">SDK</a
           ><a
@@ -49,7 +50,8 @@
             claim. The original wallet can stay offline.
           </p>
           <div class="buttons">
-            <a class="cta" href="#lab">Explore the lab <span>↓</span></a
+            <a class="cta" href="#challenge"
+              >Take the challenge <span>↓</span></a
             ><a href="#sdk">Get the SDK <span>→</span></a>
           </div>
           <small>Experimental · Unaudited · Wallet optional for replay</small>
@@ -78,6 +80,143 @@
           Optionally enroll three guardians before locking assets.
         </p>
       </section>
+      <section id="challenge" class="wrap block">
+        <div class="challenge-grid">
+          <div>
+            <div class="eyebrow">
+              Public recovery challenge &nbsp; / &nbsp; Devnet
+            </div>
+            <h2>Switch wallets.<br /><em>Keep your assets.</em></h2>
+            <p>
+              Recover a vault without the original wallet signing the claim.
+              Earn a public certificate anyone can verify.
+            </p>
+            <div class="buttons">
+              <a class="cta" href="#my-vault">Start challenge <span>↓</span></a>
+              <button id="sample">View example ↗</button>
+            </div>
+            <small
+              >Unaudited · Test funds only · Two disposable wallets with 0.21
+              devnet SOL each</small
+            >
+          </div>
+          <div class="journey">
+            <div id="progressLabel" class="eyebrow" aria-live="polite">
+              Challenge guide
+            </div>
+            <ol id="journey">
+              <li>
+                <b>01</b>
+                <div>
+                  Enroll wallet A<small
+                    >Save and reopen your encrypted backup, then create the
+                    vault.</small
+                  >
+                </div>
+              </li>
+              <li>
+                <b>02</b>
+                <div>
+                  Lock SOL and tokens<small
+                    >Lock before the 600-slot cutoff. Keep your backup
+                    private.</small
+                  >
+                </div>
+              </li>
+              <li>
+                <b>03</b>
+                <div>
+                  Recover with wallet B<small
+                    >After cutoff, switch wallets and reopen the backup to
+                    claim.</small
+                  >
+                </div>
+              </li>
+              <li>
+                <b>04</b>
+                <div>
+                  Verify and share<small
+                    >Check both finalized transactions and export your
+                    proof.</small
+                  >
+                </div>
+              </li>
+            </ol>
+            <button hidden id="finish">Verify my recovery ↗</button>
+          </div>
+        </div>
+        <div id="dashboard">
+          <div class="boardHead">
+            <div>
+              <div class="eyebrow">
+                Solana devnet &nbsp; / &nbsp; Program activity
+              </div>
+              <h3>Live dashboard</h3>
+            </div>
+            <button id="reloadBoard">Refresh ↻</button>
+          </div>
+          <div id="boardStatus" role="status">Waiting for devnet</div>
+          <div class="vaultMetrics">
+            <div>Registered vaults<strong id="totalVaults">—</strong></div>
+            <div>Currently locked<strong id="lockedVaults">—</strong></div>
+            <div>Recovered<strong id="recoveredVaults">—</strong></div>
+            <div>Recovered SOL floors<strong id="floorSOL">—</strong></div>
+          </div>
+          <div id="distribution" hidden>
+            <div></div>
+            <div></div>
+          </div>
+          <div class="boardHead">
+            <h4>Recent recoveries</h4>
+            <a id="programLink" target="_blank" rel="noreferrer">Program ↗</a>
+          </div>
+          <div id="recent"></div>
+          <small
+            >All current vault accounts, including developer tests. SOL totals
+            use registered minimums. Open a recovery to check its actual payout.
+            Updates every 60 seconds while visible.</small
+          >
+        </div>
+      </section>
+      <dialog id="certificate" aria-labelledby="certTitle">
+        <div class="boardHead">
+          <h3 id="certTitle">Recovery certificate</h3>
+          <button id="dismiss" aria-label="Close certificate">×</button>
+        </div>
+        <p role="status" id="certStatus"></p>
+        <button hidden id="retryCert">Retry verification</button>
+        <div id="certBody" hidden>
+          <canvas
+            width="1600"
+            height="900"
+            id="award"
+            aria-label="Verified devnet recovery certificate"
+          ></canvas>
+          <div class="proofLinks">
+            <a id="lockTx" target="_blank" rel="noreferrer">Lock ↗</a
+            ><a id="claimTx" target="_blank" rel="noreferrer">Claim ↗</a
+            ><a id="frameLink" target="_blank" rel="noreferrer">Vault ↗</a>
+          </div>
+          <small
+            >Public transaction proof. Anyone can share this record. It does not
+            establish the holder’s identity. Links reveal both wallet
+            addresses.</small
+          >
+          <div class="proofLinks">
+            <button id="saveCert">Download PNG</button
+            ><button id="copyCert">Copy proof link</button
+            ><a id="tweetCert" target="_blank" rel="noreferrer"
+              >Share on X ↗</a
+            >
+          </div>
+          <input
+            id="publicUrl"
+            readonly
+            hidden
+            aria-label="Public proof link"
+          />
+        </div>
+      </dialog>
       <section id="my-vault" class="wrap block duo">
         <div>
           <div class="eyebrow">Live / Solana devnet</div>
@@ -112,11 +251,24 @@
           <div id="session" hidden>
             <p id="preflight" role="status"></p>
             <div id="prepare">
-              <p id="phantomNote" hidden>In Phantom, go to Settings → Developer Settings. Turn on Testnet Mode and select Solana Devnet. This changes balances and app connections in Phantom.</p>
-              <p id="jupiterNote" hidden>Jupiter can report a connected account while locked. Unlock the extension and check its network before testing the memo below. If the wallet cannot simulate on Solana Devnet or flags the request, cancel. A successful RPC check alone cannot verify the wallet preview.</p>
+              <p id="phantomNote" hidden>
+                In Phantom, go to Settings → Developer Settings. Turn on Testnet
+                Mode and select Solana Devnet. This changes balances and app
+                connections in Phantom.
+              </p>
+              <p id="jupiterNote" hidden>
+                Jupiter can report a connected account while locked. Unlock the
+                extension and check its network before testing the memo below.
+                If the wallet cannot simulate on Solana Devnet or flags the
+                request, cancel. A successful RPC check alone cannot verify the
+                wallet preview.
+              </p>
               <details id="signingCheck">
                 <summary>Check wallet signing</summary>
-                <p>Sign a memo without sending it. No transfer, mint or vault changes. Q-Day checks the signature locally and discards it.</p>
+                <p>
+                  Sign a memo without sending it. No transfer, mint or vault
+                  changes. Q-Day checks the signature locally and discards it.
+                </p>
                 <button id="testPreview">Test devnet signing</button>
               </details>
               <label for="amountSol"
@@ -207,6 +359,9 @@
               <p id="intent"></p>
               <button id="execute" class="cta"></button>
               <button id="refreshVault">Refresh state</button>
+              <button id="getCert" hidden>
+                Verify recovery &amp; get certificate
+              </button>
               <button id="forget">Close session</button>
             </div>
           </div>
@@ -226,7 +381,14 @@
               Replay a signed claim or test a proof locally with a disposable
               key.
             </p>
-              <a id="signerRecord" class="eyebrow" href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/phantom-solflare.md" target="_blank" rel="noopener noreferrer">Phantom → Solflare · 8 transactions ↗</a>
+            <a
+              id="signerRecord"
+              class="eyebrow"
+              href="https://github.com/0XFREEAI/q-day-continuity/blob/main/docs/phantom-solflare.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Phantom → Solflare · 8 transactions ↗</a
+            >
           </div>
           <div class="toggle">
             <button id="replay" aria-pressed="true">On-chain replay</button
@@ -388,6 +550,7 @@
         <section id="receipt">
           <div class="heading">
             <h3>Transaction record</h3>
+            <button hidden id="labCert">Certificate ↗</button>
             <button id="download" disabled>↓ Download receipt</button>
           </div>
           <div id="rows"></div>

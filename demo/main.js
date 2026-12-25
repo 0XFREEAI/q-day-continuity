@@ -1,4 +1,5 @@
 import "./field.js";
+import { certificate } from "./challenge.js";
 import { PublicKey, Transaction } from "@qdayguy/q-day-continuity/web3";
 import { ml_dsa44 as dsa } from "@noble/post-quantum/ml-dsa.js";
 import {
@@ -61,6 +62,7 @@ const fresh = () => {
   run = new AbortController();
   $("primary").disabled = false;
   $("secondary").hidden = true;
+  $("labCert").hidden = true;
   $("download").disabled = true;
   receipt = example = null;
   $("rows").replaceChildren();
@@ -148,6 +150,8 @@ function display(r, live) {
   $("rows").replaceChildren();
   row("Lock", r.lock, r.lockSlot);
   row("Recovery", r.claim, r.claimSlot);
+  $("labCert").hidden = !live;
+  $("labCert").onclick = () => certificate(r);
   $("download").disabled = false;
   primary(live ? "Check again" : "Verify on devnet");
   show(

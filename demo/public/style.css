@@ -977,3 +977,317 @@ dd {
 #my-vault > div {
   min-width: 0;
 }
+
+/* Public recovery challenge */
+.challenge-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  align-items: center;
+}
+#challenge p {
+  max-width: 470px;
+  font-size: 18px;
+}
+#challenge small,
+#certificate small {
+  display: block;
+  line-height: 1.7;
+  color: #a3b6cb;
+}
+#challenge button,
+#certificate button {
+  padding: 11px 16px;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    transform 0.25s;
+}
+#challenge button:hover,
+#certificate button:hover {
+  transform: translateY(-2px);
+  color: var(--mint);
+}
+.journey,
+#dashboard,
+#certificate {
+  background:
+    radial-gradient(ellipse at top right, #231e3b88, transparent 59%), #0b111b;
+  box-shadow:
+    inset 0 0 0 1px #8093c733,
+    0 20px 70px #01050c55;
+  border-radius: 22px;
+  padding: clamp(20px, 3vw, 42px);
+  color: var(--ink);
+}
+#journey {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+#journey li {
+  align-items: flex-start;
+  gap: 18px;
+  padding: 12px 0;
+  font: 700 17px Manrope;
+}
+#journey small {
+  margin-top: 6px;
+}
+#journey b {
+  font: 14px var(--mono);
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #172236;
+  color: #b4c6e0;
+}
+#journey .current b,
+#journey .passed b,
+#getCert,
+#finish,
+#saveCert {
+  background: var(--mint);
+  color: #06231a;
+}
+#journey .passed b {
+  background: #17352f;
+  color: var(--mint);
+}
+#journey .passed b::before {
+  content: "✓";
+}
+#dashboard {
+  margin-top: 52px;
+  scroll-margin-top: 24px;
+}
+.boardHead,
+.proofLinks,
+#recent > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#dashboard h3,
+#certificate h3 {
+  font: 800 clamp(24px, 3vw, 38px) Manrope;
+  letter-spacing: -0.05em;
+  margin: 6px 0;
+}
+#boardStatus,
+#recent,
+#programLink {
+  font: 13px/1.6 var(--mono);
+  color: #b0c0d6;
+}
+.vaultMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin: 32px 0 16px;
+  color: #b7c8de;
+}
+.vaultMetrics strong {
+  display: block;
+  font: 700 clamp(28px, 3vw, 42px) Manrope;
+  letter-spacing: -0.05em;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.vaultMetrics div:nth-child(3) strong,
+#certificate a,
+#recent a {
+  color: var(--mint);
+}
+.vaultMetrics div:nth-child(2) strong {
+  color: #c7a4ff;
+}
+#distribution {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  background: #26324a;
+  border-radius: 6px;
+  margin-bottom: 18px;
+}
+#distribution div {
+  background: var(--mint);
+  transition: width 0.65s cubic-bezier(0.2, 0.9, 0.35, 1);
+}
+#distribution div + div {
+  background: #ba91ff;
+}
+#recent {
+  margin-bottom: 18px;
+}
+#recent > div {
+  border-top: 1px solid #819ece22;
+  padding: 9px 0;
+}
+#recent button {
+  padding: 7px 14px;
+}
+#certificate {
+  border: none;
+  width: min(850px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+#certificate::backdrop {
+  background: #01040bde;
+  backdrop-filter: blur(9px);
+}
+#certificate #dismiss {
+  font-size: 24px;
+  padding: 3px 13px;
+}
+#award {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 12px;
+  cursor: default;
+}
+.proofLinks {
+  justify-content: flex-start;
+  margin: 14px 0;
+  gap: 18px;
+}
+#publicUrl {
+  width: 100%;
+}
+#challenge #finish:hover,
+#certificate #saveCert:hover {
+  color: #06231a;
+  background: #91ffdf;
+}
+@media (max-width: 1090px) {
+  nav {
+    gap: 12px;
+    font-size: 13px;
+  }
+  nav a[href="#policy"] {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .challenge-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .vaultMetrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  nav a[href="#sdk"],
+  nav a[href^="https"] {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  #challenge .buttons {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #challenge .buttons a,
+  #sample {
+    font-size: 13px;
+    padding: 10px;
+  }
+  #recent > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px;
+  }
+  #recent button {
+    grid-area: 1/2/3/3;
+  }
+  .vaultMetrics {
+    font-size: 13px;
+  }
+  #certificate {
+    padding: 16px;
+  }
+  #certificate h3 {
+    font-size: 20px;
+  }
+  .proofLinks {
+    gap: 10px;
+    font-size: 13px;
+  }
+}
+
+#receipt .heading,
+.hero .buttons {
+  flex-wrap: wrap;
+}
+#dashboard .boardHead:first-child {
+  position: relative;
+}
+#dashboard #boardStatus {
+  margin-top: 10px;
+}
+#dashboard h4 {
+  font-size: 17px;
+  letter-spacing: -0.035em;
+}
+#challenge {
+  scroll-margin-top: 18px;
+}
+#challenge .journey li {
+  transition: color 0.35s;
+}
+#journey .passed {
+  color: var(--mint);
+}
+#certificate #certStatus {
+  font-size: 14px;
+  color: #b7cbd5;
+  margin: 10px 0 16px;
+}
+#certificate[open] {
+  animation: awardEnter 0.36s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+@keyframes awardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@media (max-width: 600px) {
+  #dashboard .boardHead:first-child .eyebrow {
+    max-width: 170px;
+  }
+  #dashboard #reloadBoard {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  #dashboard .boardHead:first-child h3 {
+    margin-top: 18px;
+  }
+  #dashboard #boardStatus {
+    font-size: 11px;
+  }
+  #challenge .journey {
+    padding: 18px;
+  }
+  #challenge #journey li {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #certificate[open] {
+    animation: none;
+  }
+  #challenge button:hover,
+  #certificate button:hover {
+    transform: none;
+  }
+}
